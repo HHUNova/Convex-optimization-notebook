@@ -1,0 +1,1686 @@
+  \AddToHook{package/xeCJK/after}{\defaultCJKfontfeatures{}}
+\documentclass[twoside]{article}
+\usepackage[heading=true]{ctex}
+\usepackage{authblk}
+\usepackage{abstract}
+\usepackage{color}
+% 设置页面的环境,a4纸张大小，左右上下边距信息
+\usepackage[a4paper,left=30mm,right=25mm,top=30mm,bottom=25mm]{geometry}  
+\usepackage{fancyhdr}
+\usepackage{listings}
+%插入图片所用宏包
+\usepackage{graphicx}
+\usepackage{subfigure} 
+%编号宏包
+\usepackage{enumerate}
+\usepackage{pifont}
+%参考文献宏包
+\usepackage[comma,square,super]{natbib}
+\usepackage{gbt7714}
+\usepackage{float}
+%图片编号宏包
+\usepackage{chngcntr}
+\counterwithin{figure}{section}
+%行间距
+\usepackage{setspace}
+\doublespacing % 2倍行距
+%首行缩进
+\usepackage{indentfirst}
+%罗马数字
+\usepackage{amssymb}
+\makeatletter
+\newcommand{\rmnum}[1]{\romannumeral #1}
+\newcommand{\Rmnum}[1]{\expandafter\@slowromancap\romannumeral #1@}
+\makeatother
+%公式编号
+\usepackage{amsmath}
+\numberwithin{equation}{section}
+%页眉页脚
+\usepackage{fancyhdr}
+\fancypagestyle{mystyle}{%
+    \fancyhf{} % 清空页眉和页脚的设置
+    \fancyfoot[LE,RO]{\thepage} % 在偶数页左侧和奇数页右侧显示页码
+    \fancyhead[LO]{\leftmark} % 在偶数页右侧显示当前章的标题
+    \fancyhead[RE]{\rightmark} % 在奇数页左侧显示当前节的标题
+    \renewcommand{\headrulewidth}{0.4pt} % 设置页眉下方横线的粗细为0.4pt
+    \renewcommand{\footrulewidth}{0pt} % 页脚上方无横线
+}
+
+\newcommand{\etal}{\textit{et al}.}
+\newcommand{\ie}{\textit{i}.\textit{e}.}
+\newcommand{\eg}{\textit{e}.\textit{g}.}
+
+%标题
+\title{\heiti Convex Optimization学习笔记}
+%作者
+\author[1]{Nova}
+%通讯地址
+\affil[1]{水利水电学院，河海大学，中国}
+%日期
+\date{\today}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+%----------------报告主体-------------------
+本笔记对应教材为\textit{Convex Optimization学习笔记}\cite{r1}
+\newpage
+\thispagestyle{empty}
+\null
+\newpage
+\pagestyle{mystyle}
+\setcounter{page}{1}
+\section{Introduction}
+\subsection{Mathematical Optimization}
+\textit{(mathematical) optimization question} 有如下形式：
+\begin{equation}
+    \begin{aligned}
+    &minimize \quad f_0(x)\\
+    &subject \ to \quad f_i(x) \leq b_i \ i=1,\dots,m.
+    \end{aligned}
+    \label{1.1}
+\end{equation}
+
+其中向量$x=(x_1,\dots,x_n)$为\textit{optimization variable};
+方程$f_0 \ :\mathbf{R}^n \rightarrow \mathbf{R}$为\textit{Objective function};
+方程$f_i \ :\mathbf{R}^n \rightarrow \mathbf{R} \ i=1,\dots,m.$为（\textit{inequality}）\textit{constraint functions};
+常数$b_1,\dots,b_m$为限制边界（bound）;
+该问题的解$x^{\star}$称为\textit{optimal}。
+
+可按目标函数与约束条件将优化问题进行分类：
+如(1.1)目标函数与限制函数均为线性的问题为\textit{linear program}，\ie:
+\begin{equation}
+    \begin{aligned}
+    f_i(\alpha x + \beta y)&=\alpha f_i(x) + \beta f_i(y)\\
+    subject \ to \quad x,y&\in \mathbf{R}^n\\
+    \alpha,\beta &\in \mathbf{R}\\
+    \end{aligned}
+    \label{1.2}
+\end{equation}
+
+若优化问题为非线性的，则该类问题为\textit{nonlinear program}
+
+\textit{convex optimization}满足以下形式：
+\begin{equation}
+    \begin{aligned}
+    f_i(\alpha x + \beta y) \leq \alpha f_i(x) + \beta f_i(y)
+    \end{aligned}
+    \label{1.3}
+\end{equation}
+
+其中：$x,y\in \mathbf{R}^n$、$\alpha,\beta \in \mathbf{R}$、$\alpha+\beta=1$、$\alpha \geqslant 0$、$\beta\geqslant 0$。
+
+凸优化比线性规划更普遍，线性规划是一类特殊的凸优化问题。
+\subsubsection{Application}
+(1.1)表示了在待选方案中选取可能方案使得目标最优的一类问题，\eg
+在\textit{portfolio optimization}中：寻找在一系列资产者进行投资配置的最佳方法；\par
+在\textit{device sizing}中：设置满足工程需求且最有效率的电子元件的大小；\par
+在\textit{data fitting}中：寻找最能符合一些观测数据或先验信息的模型参数；\par
+
+许多实际问题可以被转化为数学优化问题或其变体（例如多准则优化问题，\textit{multicriterion optimization problem}）来解决。
+同时随着嵌入式计算机的发展，嵌入式优化（\textit{embedded optimization}）得到了很快的发展。
+\subsubsection{Solving optimization problems}
+\textit{solution method}是根据某类优化问题中的某一特定问题，为该类优化问题找到一种算法（\textit{algorithm}）。各种算法的有效性相差很大，
+且受特定的目标函数与约束条件形式的影响，例如变量的数量、稀疏性（\textit{sparsity,每一个约束函数仅取决于少量的变量}）。
+
+即使目标函数与约束条件都是平滑的，问题(1.1)也很难解决（例如多项式）。因此算法通常需要做出一些妥协，例如：较长的计算时间，可能无法找到合适的解。
+
+但有一些问题已有了有效的算法，例如：最小二乘问题（\textit{least-squares problems}）与线性规划（\textit{linear program}）。
+\subsection{Least-squares and linear programming}
+\subsubsection{Least-squares problems}
+最小二乘问题形式如下：
+\begin{equation}
+    \begin{aligned}
+    &minimize \quad &&f_0(x)=\left\lVert Ax-b\right\rVert^2_2=\sum_{i=1}^{k}(a_i^Tx-b_i)^2\\
+    &subject \ to \quad &&A\in \mathbf{R}^{k \times n}\ (k\geqslant n)\\
+    \end{aligned}
+    \label{1.4}
+\end{equation}
+\paragraph{Solving least-squares problems}~{}
+
+
+(1.4)的解决可以被简化为解决一个线性方程组：
+\begin{equation}\label{1.5}
+(A^TA)x=A^Tb
+\end{equation}
+
+即：
+\begin{equation}\label{1.6}
+x^\star = (A^TA)^{-1}A^Tb
+\end{equation}
+
+其时间复杂度为：$n^2k$
+
+当矩阵$A$具有某些特别的性质时，求解更加快速。例如，当$A$是稀疏的（\textit{sparse}），即它有比$kn$更少的非零项（\textit{entry}）时。
+\paragraph{Using least-squares}~{}
+
+
+最小二乘问题是回归分析、优化控制、许多参数估计和模型调试的基础。它有许多的统计学解释，\eg 在考虑高斯误差下的线性度量中，作为向量$x$的最大似然估计。
+
+判断一个优化问题是否为最小二乘问题是很直观的，只需判别目标函数是否为二次函数，并判断相关的二次型是否为半正定的。
+
+一些最小二乘问题的变体：
+\begin{enumerate}[(1)]
+    \setlength{\parindent}{2em}
+    \setlength{\itemindent}{2em}
+    \item \textit{weighted least-squares}
+    \begin{equation}
+        \begin{aligned}
+        &minimize \quad \sum_{i=1}^{k} w_i(a^T_ix-b_i)^2 \\
+        &subject \ to \quad w_1,\dots,w_k\geqslant 0\\
+        \end{aligned}
+        \label{1.7}
+    \end{equation}
+
+    \item \textit{regularization}
+    \begin{equation}
+        \begin{aligned}
+        &minimize \quad \sum_{i=1}^{k} (a^T_ix-b_i)^2 + \rho\sum_{i=1}^{n}x_i^2\\
+        &subject \ to \quad \rho \geqslant 0\\
+        \end{aligned}
+        \label{1.8}
+    \end{equation}
+\end{enumerate}
+\subsubsection{Linear programming}
+线性规划的一般形式为：
+\begin{equation}
+    \begin{aligned}
+    minimize \quad &C^Tx\\
+    subject \ to \quad &a^T_ix \leqslant b_i, \ i=1,\dots,m
+    \end{aligned}
+    \label{1.9}
+\end{equation}
+
+其中：$c,a_1,\dots,a_m \in \mathbf{R}^n$、$b_1,\dots,b_m \in \mathbf{R}$。
+
+\paragraph{Solving linear programs}~{}
+
+
+没有简单的理论公式，但有许多有效的方法，例如：单纯形法（\textit{Dantzig's simplex method}）、内点法（\textit{interiorpoint method}）。
+其复杂度为$n^2m$
+
+\paragraph{Using linear programming}~{}
+
+
+许多问题最初形式不是线性的，但可以被转换成线性规划问题。
+
+例如：切比雪夫估计问题（\textit{Chebyshev approximation problem}），其形式如下：
+\begin{equation}
+    \begin{aligned}
+    minimize \quad \max_{i=1,\dots,k}\left\lvert a^T_ix-b_i\right\rvert \\
+    \end{aligned}
+    \label{1.10}
+\end{equation}
+
+其中：$x \in \mathbf{R}^n$、$a_1,\dots,a_k \in \mathbf{R}^n$、$b1,\dots,b_k \in \mathbf{R}$。
+
+式(1.10)与最小二乘法(1.4)相似，但有不同的特性：绝对值最大、且不可微。
+其可转化为以下形式：
+\begin{equation}
+    \begin{aligned}
+    &minimize &&t \\
+    &subject \ to \quad &&a^T_ix-t \leqslant b_i, \quad i=1,\dots,k\\
+    &&&-a^T_ix-t \leqslant -b_i, \quad i=1,\dots,k\\
+    \end{aligned}
+    \label{1.11}
+\end{equation}
+
+其中：$x \in \mathbf{R}^n$、$t \in \mathbf{R}$。
+\subsection{Convex optimization}
+凸优化的一般形式为：
+\begin{equation}
+    \begin{aligned}
+    &minimize &&f_0(x) \\
+    &subject \ to \quad &&f_i(x) \leqslant b_i, \quad i=1,\dots,m\\
+    \end{aligned}
+    \label{1.12}
+\end{equation}
+
+其中：$f_0,\dots,f_m:\mathbf{R}^n\rightarrow \mathbf{R}$是凸的，\ie:
+\begin{equation}
+    \begin{aligned}
+    f_i(\alpha x + \beta y) \leq \alpha f_i(x) + \beta f_i(y)
+    \end{aligned}
+    \label{1.13}
+\end{equation}
+
+其中：$x,y\in \mathbf{R}^n$、$\alpha,\beta \in \mathbf{R}$、$\alpha+\beta=1$、$\alpha \geqslant 0$、$\beta\geqslant 0$。
+\subsubsection{Solving convex optimization problem}
+凸优化问题的解没有理论公式，但有有效的解决方法，如内点法。
+一个凸优化问题通常可在10~100次迭代内解决，每一次迭代的复杂度为
+\begin{equation}
+    \begin{aligned}
+    \max{n^3,n^2m,F}
+    \end{aligned}
+    \label{1.14}
+\end{equation}
+其中：$F$是计算目标函数或约束条件一次和二次导数的花销。
+\subsubsection{Using convex optimization}
+若能将一个实际问题建模成凸优化问题，则该实际问题就可得到解决，但判别或转化一个问题为凸优化问题并不容易。
+\subsection{Nonlinear optimization}
+非线性优化问题没有有效的解决方法，每种方法都做了一些妥协。
+\subsubsection{Local optimization}
+局部最优化的缺点：
+\begin{enumerate}[(1)]
+    \setlength{\parindent}{2em}
+    \setlength{\itemindent}{2em}
+    \item 放弃了解的全局最优性；
+    \item 其结果受最优变量的初始估计的影响很大；
+    \item 对算法的参数很敏感，对特定问题需要调整参数。
+\end{enumerate}
+
+但局部最优化可以得到比较好的解，且只需要目标函数与约束条件的可微性，因此判别非线性规划问题很容易但解决很难，这与凸优化正好相反。
+\subsubsection{Global optimization}
+全局最优化可以找到全局最优解，但牺牲了有效性，仅适合解决变量比较少的问题。
+
+一个经典的例子是\textit{worst-case analysis and verification}，它需要找到最坏情况下的参数，来验证系统是否合理。
+\subsubsection{Role of convex optimization in nonconvex problems}
+凸优化对于非凸问题也有重要的作用。
+\paragraph{Initialization for local optimization}~{}
+
+
+凸优化与局部最优化的结合：找到一个非凸问题的近似凸问题的最优解，并以该解作为原非凸问题进行局部最优化的初始点。
+\paragraph{Convex heuristics for nonconvex optimization}~{}
+
+
+凸优化是启发非凸问题的解决的基础。
+
+例如：
+\begin{enumerate}[(1)]
+    \setlength{\parindent}{2em}
+    \setlength{\itemindent}{2em}
+    \item 找到一个满足某些约束条件的稀疏向量\par
+    这是一个基于凸优化的组合问题（\textit{combinatorial problem}）。
+    \item 随机算法（\textit{randomized algorithms}）\par
+    随机算法通过在可能的分布中标出一些待选点并从中选取最优解来找到非凸问题的近似解。
+    若其中的分布是参数化的，\eg 均值（\textit{mean}）或协方差（\textit{convariance}），我们则提出问题：如何找寻使得目标函数期望最小的最优分布。
+    该问题通常是一个凸优化问题。
+\end{enumerate}
+\paragraph{Bounds for global optimization}~{}
+
+
+许多全局最优化问题需要一个非凸问题最优解的可计算的低边界。达成该目标的两个标准方法是凸优化的：
+\begin{enumerate}[(1)]
+    \setlength{\parindent}{2em}
+    \setlength{\itemindent}{2em}
+    \item \textit{relaxation}\par
+    用宽松的、凸的约束条件取代非凸的限制条件。
+    \item \textit{Lagrangian relaxation}\par
+    解决拉格朗日对偶问题\textit{Lagrangian dual problem}，该问题是凸的。
+\end{enumerate}
+
+\subsection{Outline}
+\subsubsection{Part \uppercase\expandafter{\romannumeral1}: Theory}
+包括凸分析与凸优化的基本定义、概念与结果。
+\subsubsection{Part \uppercase\expandafter{\romannumeral2}: Applications}
+应用领域：概率论、统计学、计算图形学、数据拟合
+\subsubsection{Part \uppercase\expandafter{\romannumeral3}: Algorithm}
+按等级展开算法的介绍：二次优化\textit{(Quadratic optimization)}、牛顿法\textit{(Newton'method)}、内点法。
+\subsubsection{Part \uppercase\expandafter{\romannumeral4}: Appendices}
+本书包含三则附录：
+\begin{enumerate}[(1)]
+    \setlength{\parindent}{2em}
+    \setlength{\itemindent}{2em}
+    \item 列举了一些基本的数学事实与表示方法
+    \item 可有效解决的非凸问题：一个目标为二次的且仅有一个二次约束的优化问题
+    \item 对数值线性代数的简要说明
+\end{enumerate}
+\subsubsection{Part \uppercase\expandafter{\romannumeral5}: Comments on examples}
+书中用一些典型例子来说明一些算法。
+\subsubsection{Part \uppercase\expandafter{\romannumeral6}: Comments on exercises}
+每章都包含了难度不等的练习。
+\subsection{Notation}
+本书的一些表示方法：$\mathbf{R}$表示实数集，$\mathbf{R}_{+}$表示非负实数集，$\mathbf{R}_{++}$表示正实数集，
+$\mathbf{R}^n$表示$n$维实向量集，$\mathbf{R}^{m\times n}$表示$m\times n$维实矩阵集。\par
+用括弧与逗点构建列向量，\eg:
+\begin{equation}
+    \begin{aligned}
+    (a,b,c)=
+        \left[
+        \begin{array}
+        {c}
+        a \\
+        b\\
+        c
+        \end{array}
+        \right]=
+        \left[
+            \begin{array}
+            {ccc}
+            \ a \quad b \quad c \
+            \end{array}
+            \right]^T
+    \end{aligned}
+    \label{1.15}
+\end{equation}
+
+$x_i$表示向量$x$的第$i$个部分，或向量集$x_1,x_2,\dots$的第$i$个元素。\par
+$\mathbf{S}^k$表示对称的$k \times k$矩阵，$\mathbf{S}^k_+$表示对称的正的半正定的$k \times k$矩阵，$\mathbf{S}^k_{++}$表示对称的正的正定的$k \times k$矩阵。
+
+曲不等号$\prec  $表示广义不等式，含下标的曲不等号$\prec _K$为关于锥$K$的广义不等式。
+
+用$f:\mathbf{R}^p \to \mathbf{R}^q$表示$f$是一个值为$\mathbf{R}^q$的方程，其定义域为$\mathbf{R}^p$的一个子集\textit{(subset)}，用$\mathbf{dom}\ f$表示。
+\eg,对数函数：$\rm{log}: \mathbf{R} \to \mathbf{R}$，且$\mathbf{dom}\ \rm{log} = \mathbf{R}_{++}$。
+
+用$\mathbf{R}^n$表示通用的有限维向量空间。
+
+\newpage
+\begin{center}
+\textbf{\Large Part \Rmnum{1} \quad Theory}    
+\end{center}
+\section{Convex sets}
+\subsection{Affine and convex sets}
+\subsubsection{Lines and line segments}
+假设$x_1 \neq x_2$是空间$\mathbf{R}^n$中的两点，则点集：
+\begin{equation}
+    \begin{aligned}
+    y=\theta x_1+(1-\theta)x_2
+    \end{aligned}
+    \label{eq2.1}
+\end{equation}
+组成了通过$x_1$、$x_2$的直线，其中$\theta \in \mathbf{R}$。
+或可以写成下式：
+\begin{equation}
+    \begin{aligned}
+    y=x_2 + \theta(x_1-x2)
+    \end{aligned}
+    \label{eq2.2}
+\end{equation}
+其中：$x_2$给出了基点（\textit{base point}），$x_1-x_2$给出了方向（\textit{direction}）。
+其图形如下：
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=1]{picture/Chapter2/1.line passing x1 and x2.png}
+    \caption{The line passing through x1 and x2.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure} 
+
+当$0 \leq \theta \leq 1$时，$y$为$x_1$、$x_2$之间的线段。
+\subsubsection{Affine sets}
+若集合$C \subseteq \mathbf{R}^n$包含了自身任意两点的线性组合（常数之和为1），则称该集合为仿射的（\textit{affine}）。
+\ie 对于任意的$x1,x2 \in C$，且$\theta \in \mathbf{R}$，都有$\theta x_1+(1-\theta)x_2 \in C$。
+
+将此概念扩展到多个点：我们称点$\theta_1x_1+\dots+\theta_kx_k$，其中$\theta_1+\dots+\theta_k=1$，为点$x_1,\dots,x_k$的一个仿射组合（\textit{affine combination}）。
+由仿射集的概念可归纳：一个仿射集中任意点的仿射组合也在该仿射集中。
+
+若$C$是一个仿射集，且$x_0 \in C$，则集合
+\begin{equation}
+    \begin{aligned}
+    V= C- x_0 =\{x-x_0 \mid x \in C \}
+    \end{aligned}
+    \label{eq2.3}
+\end{equation}
+是一个在数乘和加法下封闭的子空间（\textit{subspace}）。
+
+$V$的该性质的证明如下：
+假设$v_1,v_2 \in V$且$\alpha,\beta \in \mathbf{R}$，则有$v_1+x_0,v_2+x_0 \in C$，则有：
+\begin{equation}
+    \begin{aligned}
+    \alpha v_1 + \beta v_2 + x_0 = \alpha(v_1+x_0) + \beta(v_2+x_0) + (1-\alpha-\beta)x_0 \in C
+    \end{aligned}
+    \label{eq2.4}
+\end{equation}
+即：
+\begin{equation}
+    \begin{aligned}
+    \alpha v_1 + \beta v_2 \in C-x_0 = V\}
+    \end{aligned}
+    \label{eq2.5}
+\end{equation}
+即该子空间对数乘加法封闭。
+
+故仿射集可以被表示为一个子空间加上一个矢量。即：
+\begin{equation}
+    \begin{aligned}
+    C=V+x_0=\{v+x_0 \mid v \in V \}
+    \end{aligned}
+    \label{eq2.6}
+\end{equation}
+对于某一集合$C \subseteq \mathbf{R}^n$($C$不一定为仿射集)中所有仿射组合的集合称为$C$的仿射包\textit{(affine hull)}，记作$\mathbf{aff} \ C$:
+\begin{equation}
+    \begin{aligned}
+    \mathbf{aff}\ C = \{\theta_1x_1+\dots+\theta_kx_k \mid x_1,\dots,x_k \in C, \theta_1+\dots+\theta_k=1\}
+    \end{aligned}
+    \label{eq2.7}
+\end{equation}
+即：$S$是包含$C$的最小的仿射集。
+\subsubsection{Affine dimension and relative interior}
+定义集合$C$的仿射维为其仿射包的维度。
+仿射维与一般维度并不一定一致。例如对于一个单位圆，其维度为1。但由于其放射包为整个二维平面$\mathbf{R^2}$，故其仿射维为2。
+
+若集合$C \subseteq \mathbf{R^n}$的仿射维小于$n$，则该集合的仿射集$\mathbf{aff} \ C \neq \mathbf{R^n}$。我们定义集合$C$的相对内部（\textit{relative interior}）
+为其仿射集$\mathbf{aff} \ C$相对的内部，记为$\mathbf{relint} \ C$：
+\begin{equation}
+    \begin{aligned}
+    \mathbf{relint} \ C = \{x \in C \ | \ B(x,r) \cap \mathbf{aff} \ C \subseteq C \ for \ some \ r > 0\}
+    \end{aligned}
+    \label{eq2.8}
+\end{equation}
+其中：$B(x,r) = \{ y \ | \ \Vert y-x \Vert \leqslant r\}$，为范数$\Vert · \Vert$中半径为$r$，中心为$x$的球($\Vert · \Vert$代表任意范数，所有范数定义同样的相关内部)。
+则我们可以定义集合$C$的相对边界（\textit{relative boundary}）为$\mathbf{cl}\ C \ \backslash \ \mathbf{relint} \ C$，其中$\mathbf{cl} \ C$为$C$的闭包（\textit{closure}）。
+\subsubsection{Convex sets}
+如果集合$C$内任意两点的连线仍在该集合内，则该集合是凸集：
+\begin{equation}
+    \begin{aligned}
+    \theta x_1+ (\theta-1) x_2 \in C. \ x_1,x_2 \in C \ and \ 0 \leqslant \theta \leqslant 1
+    \end{aligned}
+    \label{eq2.9}
+\end{equation}
+如下图所示，其中第一个为凸集，其余为非凸集
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/2.convex_set.png}
+    \caption{convex set.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure} 
+
+所有的仿射集都是凸的，因为它包含了任意两点之间的线段。
+
+称$\theta_1 x_1 + \dots + \theta_k x_k$为一个凸组合，其中$\theta_1 + \dots + \theta_k = 1$且$ \theta_i \geqslant 0, \ i=1,\dots,k$。当且仅当一个集合包含其所有的点的凸组合时，该集合是凸集。 所有点的凸组合可被视作所有点的矩阵变换或加权平均。
+
+一个集合$C$的凸包，记为$\mathbf{conv}C$，是$C$内所有点的凸组合：
+\begin{equation}
+    \begin{aligned}
+    \mathbf{conv} \ C = \{\theta_1 x_1 + \dots + \theta_k x_k \ | \ x_i \in C, \ \theta_i \geqslant 0, \, i=1,\dots,k, \ \theta_1 + \dots + \theta_k = 1\}
+    \end{aligned}
+    \label{eq2.10}
+\end{equation}
+如下图所示，凸包是凸的，且是包含集合$C$的最小凸集。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/3.convex hull.png}
+    \caption{convex hull.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+凸组合的概念可被推广至无限求和，积分以及概率分布。假设$\theta_1,\theta_2,\dots$满足：
+\begin{equation}
+    \begin{aligned}
+    \theta_i \geqslant 0, \ i = 1,2,\dots,\ \sum_{i=1}^{\infty}\theta_i = 0
+    \end{aligned}
+    \label{eq2.11}
+\end{equation}
+且$x_1,x_2,\dots \in C$，其中$C \subseteq \mathbf{R^n}$是凸集，则：
+\begin{equation}
+    \begin{aligned}
+    \sum_{i=1}^{\infty} \theta_i x_i\in C,
+    \end{aligned}
+    \label{eq2.12}
+\end{equation}
+若级数收敛，则假设$p:\mathbf{R}^n \rightarrow \mathbf{R}$满足对任何$x \in C$有$\int_{C}p(x)dx=1$有$p(x) \geqslant 0$，其中$C \subseteq \mathbf{R}^n$是凸集。则：
+\begin{equation}
+    \begin{aligned}
+    \int_{C} p(x)xdx \in C,
+    \end{aligned}
+    \label{eq2.13}
+\end{equation}
+若$C \subseteq \mathbf{R}^n$是凸的且$x \in C$是概率为1的随机变量，则有一般形式：
+\begin{equation}
+    \begin{aligned}
+    \mathbf{E}x \in C.
+    \end{aligned}
+    \label{eq2.14}
+\end{equation}
+\subsubsection{Cones}
+若对于所有的$x \in C$且$\theta \geqslant 0$，有$\theta x \in C$，则称$C$是一个锥，或非负齐次的（\textit{nonnegative homogeneous}）\textcolor{red} {【即锥面齐次性定理】}。若一个集合$C$既是凸的又是锥，则是凸锥，即对任意$x_1,x_2 \in C$且$\theta_1,\theta_2 \geqslant 0$，有：
+\begin{equation}
+    \begin{aligned}
+    \theta_1 x_1 + \theta_2 x_2 \in C
+    \end{aligned}
+    \label{eq2.15}
+\end{equation}
+其图形如下，两边分别过点$x_1$，$x_2$的二维片饼状：
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/4.convex cone.png}
+    \caption{convex cone.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+若$\theta_1,\dots,\theta_k \geqslant 0$，点$\theta_1 x_1 + \dots + \theta_k x_k$称为关于$x_1,\dots,x_k$的锥组合（\textit{conic combination}，或非负线性组合）。当且仅当一个集合$C$包含其所有的锥组合时，它是一个凸锥。类似凸（或仿射）组合，锥组合的概念也可被推广至无穷级数或积分。
+
+集合$C$的锥包(\textit{conic hull})是其所有点的锥组合，也是包含了$C$的最小凸锥。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/5.convex hull.png}
+    \caption{convex hull.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+\subsection{Some important examples}
+\begin{enumerate}[(1)]
+    \setlength{\parindent}{2em}
+    \setlength{\itemindent}{2em}
+    \item 空集$\emptyset$，任意的点（即单元素集合，\textit{singleton}）$\{x_0\}$，和整个空间$\textbf{R}^n$是$\textbf{R}^n$的仿射子集，因此也是$\textbf{R}^n$的凸子集。
+    \item 任意直线是仿射的。如果它通过零点，则它是一个子空间，因此也是一个凸锥。
+    \item 线段是凸的，但不是仿射的，除非其退化为一个点。
+    \item 一条射线（形式为$\{x_0+\theta v | \theta \geq 0\}$，其中$v \neq 0$）是凸的，但不是仿射的。若其基点$x_0$位于零点，则其是一个凸锥。
+\end{enumerate}
+\subsubsection{Hyperplanes and halfspaces}
+直观说明：超平面（\textit{hyperplane}）是一维小于其环境空间的子空间。如果空间是三维的，那么它的超平面是二维平面，而如果空间是二维的，则其超平面是一维线。 该概念可以用于定义子空间维度概念的任何一般空间。
+
+超平面是具有如下形式的集合：
+\begin{equation}\label{2.16}
+\{x\ |\ a^T x=b\}
+\end{equation}
+其中，$a \in \textbf{R}^n$，$a \neq 0$且$b \in \textbf{R}$。
+
+解析上，超平面是$x$各分量之间的非平凡线性方程的解集。\textcolor{red} {【非平凡，\textit{nontrivial}：系数不为0】}
+
+几何上，超平面是与给定向量$a$具有常数内积的点的集合，即$a$为超平面$x$的法向量，而常数$b$决定了超平面相对原点的偏移量。可将超平面的形式表述为：
+\begin{equation}\label{2.17}
+\{x\ |\ a^T (x-x_0)=0\}
+\end{equation}
+其中，$x_0$是超平面上的任意点，即满足$a^T x_0=b$的任意点。该形式可进一步转换为：
+\begin{equation}\label{2.18}
+\{x\ |\ a^T (x-x_0)=0\}=x_0+a^\perp
+\end{equation}
+其中，$a^\perp$表示$a$的正交分量，即所有与$a$正交的向量：
+\begin{equation}\label{2.19}
+a^\perp = \{v\ |\ a^T v=0\}
+\end{equation}
+这表明超平面包括了一个偏离点$x_0$加上所有与$a$正交的向量，如图2.6所示：
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.5]{picture/Chapter2/6.hyperplanes.png}
+    \caption{hyperplane.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+一个超平面将$\textbf{R}^n$分割为两个半空间（\textit{halfspace}）。一个闭合的半空间具有如下形式：
+\begin{equation}\label{2.20}
+\{x\ |\ a^T x \leq b\}
+\end{equation}
+其中，$a \neq 0$。即半空间是一个非平凡线性不等式的解集。半空间是凸的，但不是仿射的，如图2.7所示：
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/7.halfspace.png}
+    \caption{halfspace.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+半平面也可以被表示为：
+\begin{equation}\label{2.21}　　
+\{x \ | \ a^T (x-x_0) \leq 0 \}
+\end{equation}
+其中，$x_0$代表位于相关超平面上的任意点，即满足$a^T x_0 = b$。式（2.21）有一个简单的几何解释：半空间包含了$x_0$加上任何与外法向量$a$构成钝角或直角的向量，如图2.8所示：
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/8.halfspace2.png}
+    \caption{$x_0$以及与$a$构成钝角与直角的向量.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+半空间（2.20）的边界是超平面（2.16）。而半空间（2.20）的内部，即集合$\{x | \ a^T x < b\}$，被称作开放半空间（\textit{open halfspace}）。
+\subsubsection{Euclidean balls and ellipsoids}
+$\textbf{R}^n$中的欧几里得球（即球）具有如下形式：
+\begin{equation}\label{2.22}
+B(x_c,r)=\{x\ |\ \Vert x-x_c \Vert _2 \leq r \}=\{x\ | \ (x-x_c)^T (x-x_c) \leq r^2 \}
+\end{equation}
+其中，$r>0$，$\Vert . \Vert$表示欧几里得范数（即$\vert u \vert _2 = (u^Tu)$），向量$x_c$为球的中心，标量（\textit{scalar}）$r$表示其半径。$B(x_c,r)$包含与中心$x_c$距离$r$以内的所有点。球的另一种常用表述是：
+\begin{equation}\label{2.23}
+B(x_c,r)=\{x_c + r u \ | \ \Vert u \Vert _2 \leq 1 \}
+\end{equation}
+
+球是一个凸集，如果$\Vert x_1-x_c \Vert _2 \leq r$，$\Vert x_2-x_c \Vert _2 \leq r$，且$0 \leq \theta \leq 1$，则
+\begin{align}\label{2.24}
+\Vert \theta x_1 + (1-\theta)x_2 - x_c \Vert _2 &= \Vert \theta (x_1-x_c) + (1-\theta)(x_2-x_c) \Vert _2 \\
+\notag
+&\leq \theta \Vert x_1-x_c \Vert _2 + (1-\theta) \Vert x_2-x_c \Vert _2 \\
+\notag
+&\leq r
+\end{align}
+(此处，利用了范数的齐次性与三角不等式)
+与该凸集同属一族的是椭圆（\textit{ellipsoid}），如图2.9所示，具有如下形式：
+\begin{equation}\label{2.25}
+\epsilon = \{ x \ | \ (x-x_c)^T P^{-1} (x-x_c) \leq 1 \}
+\end{equation}
+
+其中，$P=P^T \succ 0$，$P$是正定且对称的。向量$x_c \in \textbf{R}^n$是椭圆的中心。矩阵$P$决定了椭圆从$x_c$开始向各个方向拓展的距离。椭圆的半轴取决于$P$的特征值(\textit{eigenvalue})$\lambda_i$，等于$\sqrt{\lambda_i}$。球是$P=r^2I$的椭圆。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/9.ellipsoid.png}
+    \caption{椭圆.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+椭圆的另一种形式为：
+\begin{equation}\label{2.26}
+\epsilon = \{ x_c+Au \ | \ \Vert u \Vert _2 \leq 1\}
+\end{equation}
+
+其中，$A$为非奇异（可逆的）方阵。当$A=P^{1/2}$时，式（2.26）等同于式（2.25）。但当$A$是对称半正定，但是是奇异的（不可逆），则式（2.4）给出一个退化的椭圆（\textit{degenerate ellipsoid}），其仿射维度等于$A$的秩，退化椭圆也是凸的。
+
+\subsubsection{Norm balls and norm cones}
+令$\Vert · \Vert$为$\textbf{R}^n$中的任一范数。由范数的一般特性可以得出，以$r$为半径，$x_c$为中心的范数球$\{x \ |\ \Vert x-x_c \Vert \leq r \}$是凸的。与范数$\Vert · \Vert$相关的范数锥是如下集合：
+\begin{equation}\label{2.27}
+C = \{ (x,t) \ | \ \Vert x \Vert \leq t\} \subseteq \textbf{R}^{(n+1)}
+\end{equation}
+它是一个凸锥。
+
+例如，如图2.10所示，二阶锥(\textit{second-order cone})是来自欧几里得范数(\textit{L2范数})的范数锥，即：
+\begin{align}\label{2.28}
+C &= \{ (x,t) \in \mathbf{R}^{n+1} | \ \Vert x \Vert_2 \leq t\}\\
+\notag
+&=\left\{ \left.\begin{bmatrix}
+    x \\
+    t
+\end{bmatrix}\
+\right|\ \begin{bmatrix}
+    x \\
+    t
+\end{bmatrix}^T
+\begin{bmatrix}
+    I&0 \\
+    0&-1
+\end{bmatrix}
+\begin{bmatrix}
+    x \\
+    t
+\end{bmatrix}
+\leq 0, t \geq 0
+\right\}
+\end{align}
+
+二阶锥有许多其他常见的名字，例如平方锥(\textit{quadratic cone})、洛伦兹锥(\textit{Lorentz cone})或冰淇淋锥(\textit{ice-cream cone})。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/10.second order cone.png}
+    \caption{$\textbf{R}^3$中的二阶锥，$\{(x_1,x_2,t) \ | \ (x_1^2+x_2^2)^{1/2} \leq t \}$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+\subsubsection{Polyhedra}
+多面体（\textit{polyhedra}）是一组有限的线性方程与线性不等式的解集：
+\begin{equation}\label{2.29}
+\mathcal{P} = \{ x \ | \ a_j^T x \leq b_j, \ j=1,\dots,m, \ c_j^Tx=d_j, \ j=1,\dots,p \} 
+\end{equation}
+
+因此，多面体是有限个半空间和超平面的交点，如图2.11。仿射集（子空间，超平面，线），射线，线段和半空间都是多面体，多面体为凸集。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/11.polyhedra.png}
+    \caption{polyhedra.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+有界的多面体有时也被称为\textit{polytope}，但也有作者反过来定义polyhedra和polytope。
+
+对于式（2.29），使用如下更紧凑的形式更为方便：
+\begin{equation}\label{2.30}
+\mathcal{P} = \{ x \ | \ Ax \preceq b, \ Cx=d \} 
+\end{equation}
+其中：
+$$
+A=
+\begin{bmatrix}
+a_1^T \\
+\vdots \\
+a_m^T
+\end{bmatrix}
+,
+\
+C=
+\begin{bmatrix}
+c_1^T \\
+\vdots \\
+c_p^T
+\end{bmatrix}
+$$
+其中，符号$\preceq$表示$\mathbf{R}^m$中的向量不等式或分量不等式，即：$u \preceq v$表示
+对于$i=1,\dots,m$,有$u_i \preceq v_i$。
+
+非负象限是具有非负分量的点的集合，即：
+\begin{equation}\label{2.31}
+\mathbf{R}_+^n=\{ x \in \mathbf{R}^n \ | \ x_i \geq 0, \ i=1,\dots,n \}=\{ x \in 
+\mathbf{R}^n \ | \ x \succeq 0 \}
+\end{equation}
+其中$\mathbf{R}_+$表示非负数字的集合：$\mathbf{R}_+ = \{ x \in \mathbf{R} | x \geq 0\}$。非负象限是一个多面体，也是一个锥，因此是一个多面体锥。
+\paragraph{Simplexes}
+单纯形(\textit{simplex})是另一类重要的多面体族\textcolor{red}{【命名为单纯形是因为它表示任意已知维度中最简单的多面体】}。假设$k+1$个点$v_0,\dots,v_k \in \mathbf{R}^n$是仿射独立的，即$v_1-v_0,\dots,v_k-v_0$是线性独立的，则由它们决定的单纯形为：
+\begin{equation}\label{2.32}
+C=\textbf{conv}\{ v_0,\dots,v_k \}=\{ \theta_0 v_0+\dots+\theta_k v_k \ | \ \theta \succeq 0, \ \mathbf{1}^T \theta = 1\}
+\end{equation}
+其中，$\mathbf{1}$表示所有元素为1的向量。该单纯形的仿射维度是$k$，所以它有时表示$\mathbf{R}^n$中的$k$维单纯形。
+
+一些常见单纯形如下：一个一维单纯形是一个线段；一个二维单纯形是一个三角形（包括其内部）；一个三维单纯形是一个四面体（\textit{tetrahedron})。
+
+单位单纯形（\textit{unit simplex}）是由零向量和单位向量（即，$0,e_1,\dots,e_n \in \mathbf{R}^n$）决定的$n$维单纯形。它可以被表示为满足下式的向量集合：
+$$x \succeq 0, \ \mathbf{1}^T x \leq 1$$
+
+概率单纯形（\textit{probability simplex}）是由单位向量（即，$e_1,\dots,e_n \in \mathbf{R}^n$）决定的$n-1$维单纯形。它是满足下式的向量集合：
+$$x \succeq 0, \ \mathbf{1}^T x = 1$$
+概率单纯形中的向量与有$n$个元素的集合的概率分布有关，其中，$x_i$为第$i$个元素的概率。
+
+以$\mathbf{R}^2$为例，如图2.12所示，其单位单纯形为由$(0,0),(1,0)$和$(0,1)$组成的三角形，而概率单纯形为由$(1,0)$和$(0,1)$组成的线段。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/12.unit_simplex&probability_simplex.png}
+    \caption{unit simplex and probability simplex.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+为将式（2.32）的单纯形表示为多面体，即式（2.30）的形式，可采取如下过程：定义当且仅当$x=\theta_0 v_0 + \theta_1 v_1 + \dots + \theta_k v_k$时，对于$\theta \succeq 0$且$\mathbf{1}^T \theta = 1$有$x \in C$。
+
+等价地，定义$y=(\theta_1, \dots, \theta_k)$，以及$B=[v_1-v_0 \ \dots \ v_k-v_0] \in \mathbf{R}^{n \times k}$。则有，当且仅当$x=v_0+By$时，对于$y \succeq 0$且$\mathbf{1}^Ty \leq 1$有$x \in C$。
+
+由点$v_0,\dots,v_k$的仿射独立性可得矩阵B有秩k，因此，存在一个非奇异矩阵$A=(A_1,A_2) \in \mathbf{R}^n \times n$满足：
+$$
+AB=
+\begin{bmatrix}
+A_1\\
+A_2
+\end{bmatrix}
+B=
+\begin{bmatrix}
+I\\
+0
+\end{bmatrix}
+$$
+
+则有$Ax=Av_0+ABy$，即：
+$$
+A_1x=A_1v_0+y, \ A_2x=A_2v_0
+$$
+
+即$y=A_1x-A_1v_0$，结合$y \succeq 0$且$\mathbf{1}^Ty \leq 1$，即有$x \in C$的条件为：
+$$A_2x=A_2v_0, \ A_1x \succeq A_1V_0, \ \mathbf{1}^TA_1x \leq 1+\mathbf{1}^TA_1v_0$$
+该形式为$x$的线性等式与线性不等式，即多面体的标准表达形式。
+\paragraph{Convex hull description of polyhedra}
+有限集合$\{v_1,\dots,v_k \}$的凸包为：
+$$\textbf{conv}\{v_1,\dots,v|k\}=\{ \theta_1 v_1+\dots+\theta_k v_k \ | \ \theta \succeq 0, \mathbf{1}^T\theta = 1\}$$
+该集合是一个有界的多面体，但无法用式(2.30)的形式表达（即一组线性等式与线性不等式，除非其为单纯形）。
+
+该类凸包的一般表示为：
+\begin{equation}
+\{ \theta_1 v_1+\dots+\theta_k v_k \ | \ \theta_1+\dots+\theta_m=1, \ \theta_i \geq 0, \ i=1,\dots,k\}
+\end{equation}
+其中$m<k$。考虑$v_i$的非负线性组合，但仅有前$m$个常数的和需要为1：可认为（2.33）为点$v_1,\dots,v_m$的凸包，加上点$v_{m+1},\dots,v_k$的锥包。式（2.33）定义了一个多面体，所有多面体都可以用该式表达。
+
+如何选择多面体的表达形式是很微妙的，且具有非常重要的实践结果。以$\mathbf{R}^n$中的无穷范数的单位球：
+$$C=\{ x \ | \ |x_i| \leq 1, \ i=1,\dots,n \}$$
+集合$C$可通过$2n$个不等式$\pm e_i^Tx \leq 1$用式（2.30）表示，其中$e_i$为第$i$个单位向量。
+同时，集合$C$也可通过$2^n$个点用式（2.33）表示：
+$$C=\mathbf{conv}\{v_1,\dots,v_{2^n}\}$$
+其中，$v_1,\dots,v_{2^n}$为$2^n$个分量为1或-1的向量。
+
+以三维空间为例，无穷范数的单位球为立方体，式（2.30）即6个超平面，式（2.33）即8个顶点。而当$n$越大，两种表达方式的尺寸也相差越大。
+\subsubsection{The positive semidefinite cone}
+用$\mathbf{S}^n$表示对称$n \times n$矩阵的集合：
+$$\mathbf{S}^n=\{ X \in \mathbf{R}^{n\times n} \ | \ X=X^T  \}$$
+它是一个$n(n+1)/2$维的向量空间。用$\mathbf{S}^n_+$表示对称半正定矩阵的集合：
+$$\mathbf{S}^n_+=\{ X \in \mathbf{S}^n \ | \ X \succeq 0 \}$$
+用$\mathbf{S}^n_{++}$表示对称正定矩阵的集合：
+$$\mathbf{S}^n_{++}=\{ X \in \mathbf{S}^n \ | \ X \succ 0 \}$$
+
+由半正定的定义可得，$\mathbf{S}^n_+$是凸锥：若$A \succeq 0,\ B \succeq 0$，$A,B \in \mathbf{S}^n_+$且$\theta_1,\theta_2 \geq 0$，则有,对任意$x \in \mathbf{R}^n$：
+$$ x^T(\theta_1A+\theta_2B)x = \theta_1x^TAx+\theta_2x^TBx \geq 0$$
+即有$\theta_1A+\theta_2B$为半正定矩阵，故有：
+$$\theta_1A+\theta_2B \in \mathbf{S}^n_+$$
+
+如图2.13所示，以$\mathbf{S}^2$中的半正定锥为例：
+$$X=
+\begin{bmatrix}
+x&y\\
+y&z
+\end{bmatrix}
+\in \mathbf{S}^2_+ \
+\Longleftrightarrow \
+x \geq 0, \ z \geq 0, \ xz \geq y^2
+$$
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/13.Boundary of positivew semidefinite cone in S2.png}
+    \caption{Boundary of positivew semidefinite cone in $S^2$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+\subsection{Operations that preserve convexity}
+本节介绍保留集合凸性或建立凸集的方法。
+\subsubsection{Intersection}
+凸性在相交时是被保留的：若$S_1$和$S_2$是凸的，则$S_1 \cap S_2$是凸的。这一特性可以推广至无限元素的集合的交集：若对于任意$\alpha \in \mathcal{A}$，如果$S_\alpha$是凸的，则$\bigcap_{\alpha \in \mathcal{A}} S_\alpha$是凸的。（子空间，仿射集和凸锥在任意相交时也都是闭合的。）以多面体为例，它是半空间与超平面的相交，半空间与超平面都是凸的，因此多面体也是凸的。
+
+以$\mathbf{S}^n_+$中的半正定锥为例，其表达式为：
+$$\bigcap_{z \neq 0}\{ X \in \mathbf{S}^n \ | \ z^TXz \geq 0\}$$
+对于$z \neq 0$，$z^TXz$表示一个$X$的线性方程，因此集合$\{ X \in \mathbf{S}^n \ | \ z^TXz \geq 0\}$实际上是$\mathbf{S}^n$中的半空间。因此，半正定锥是无限个半空间的相交，因此是凸的。
+
+再考虑如下集合：
+$$S =\{ x \in \mathbf{R}^m \ | \ |p(t)|= |\sum^m_{k=1}x_k \ coskt| \leq 1 \ for \ |t| \leq \pi/3 \}$$
+则集合$S$可被认为是无限块板（\textit{slab}）$S_t=\{ x \ | \ -1 \leq (cost,\dots,cosmt)^Tx \leq 1\}$的交集：
+$$S=\bigcap_{|t| \leq \pi/3} S_t$$
+以$m=2$为例，$p(t)$与$S$分别如图14与图15所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/14.p(t).png}
+    \caption{$P(t),\ m=2$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/15.S.png}
+    \caption{$S,\ m=2$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+上述两例通过无限个半空间的交集构造了集合的凸性。实际上，反过来也是如此：一个闭合凸集$S$通常是所有包含它的半空间的交集：
+$$S=\bigcap \ \{ \mathcal{H}\ | \ \mathcal{H} \ halfspace, \ S \in \mathcal{H}\}$$
+\subsubsection{Affine functions}
+若函数$f:\mathbf{R}^n \rightarrow \mathbf{R}^m$为一个线性函数和一个常数的和，也即，若函数有形式$f(x)=Ax+b$，其中$A \in \mathbf{R}^{m \times n}$，$b \in \mathbf{R}^{m}$，则$f$为仿射的。假设$S \subseteq \mathbf{R}^n$为凸，且$f:\mathbf{R}^n \rightarrow \mathbf{R}^m$为凸函数，则$f$下关于$S$的映射（\textit{image}）：
+$$f(S)=\{f(x)\ |\ x \in S \}$$
+为凸。相似地，若$f:\mathbf{R}^k \rightarrow \mathbf{R}^n$是仿射的，则$f$下$S$的逆映射（\textit{inverse image}）
+$$f^{-1}(S)=\{x \ | \ f(x) \in S\}$$
+为凸。
+
+两个简单的例子是伸缩（\textit{scaling}）和平移（\textit{translation}）。若$S \subseteq \mathbf{R}^n$为凸，$\alpha \in \mathbf{R}$，且$a \in \mathbf{R}^n$，则集合$\alpha S$与$S+a$均为凸，其中：
+$$\alpha S=\{ \alpha x \ | \ x \in S\}, \quad S+a=\{x+a \ | \ x \in S\}$$
+
+一个凸集在某方向上的投影（\textit{projection}）为凸：若$S \subseteq \mathbf{R}^m \times \mathbf{R}^n$为凸，则：
+$$T=\{ x_1 \in \mathbf{R}^m \ | \ (x_1,x_2) \in S \ for \ some \ x_2 \in \mathbf{R}^n\}$$
+为凸。
+
+若$S_1$与$S_2$为凸，则两者直积/笛卡尔积（\textit{direct/Cartesian product}）:
+$$S_1 \times S_2 = \{ (x_1,x_2) \ | \ x_1 \in S_1, \ x_2 \in S_2\}$$
+为凸，则该集合在线性函数$f(x_1,x_2)=x_1+x_2$下的映射为凸，即$S_1+S_2$为凸。
+也可考虑集合$S_1,S_2 \in \mathbf{R}^n \times \mathbf{R}^m$的部分和（\textit{partial sum}），定义为：
+$$S=\{ (x,y_1+y_2)\ | \ (x,y_1) \in S_1, \ (x,y_2) \in S_2\}$$
+其中，$x \in \mathbf{R}^n$，$y_i \in \mathbf{R}^m$。当$m=0$时，部分和为$S_1$与$S_2$的交集；当$n=0$时，部分和为集合之和。\textcolor{red}{凸集的部分和为凸}。
+
+\subparagraph{例1-多面体}多面体$\{x \ | \ Ax \preceq b , Cx=d \}$可被认为是仿射函数$f(x)=(b-Ax,d-Cx)$下非负象限与原点的笛卡尔乘积的逆映射：
+$$\{x \ | \ Ax \preceq b, Cx=d\}=\{ x \ | \ f(x) \in \mathbf{R}^m_+ \times \{0\}\}$$
+
+\subparagraph{例2-线性矩阵不等式（\textit{linear matrix inequality, LMI}）的解集}所谓关于$x$的线性矩阵不等式，具有如下形式：
+$$A(x)=x_1A_1+\dots+x_nA_n \preceq B$$
+其中，$B,\ A_i \in \mathbf{S}^m$。（一般线性不等式的形式为：$a^Tx=x_1a_1+\dots+x_na_n \leq b$，其中$b,\ a_i \in \mathbf{R}$）
+
+LMI的解集$\{x \ | \ A(x) \preceq B\}$为凸。它是由$f(x)=B-A(x)$给出的仿射函数$f:\mathbf{R}^n \rightarrow \mathbf{S}^m$的半正定锥的逆映射。
+
+\subparagraph{例3-双曲锥（\textit{Hyperbolic cone}）}集合
+$$\{x \  | \ x^TPx \leq (c^Tx)^2, c^Tx \geq 0\}$$
+其中，$P \in \mathbf{S}^n_{++}$且$c \in \mathbf{R}^n$。该集合为凸，因为它是二阶锥$\{(z,t) \ | \ z^Tz \leq t^2, t \geq 0\}$在仿射函数$f(x)=(P^{1/2}x,c^Tx)$下的逆映射。
+
+\subparagraph{例4-椭球}椭球
+$$\varepsilon=\{x \ | \ (x-x_c)^TP^{-1}(x-x_c) \leq  1\}$$
+其中，$P \in \mathbf{S}^n_{++}$。它是单位欧几里得球$\{u\ | \ \Vert u \Vert_2 \leq 1\}$在仿射函数$f(u)=P^{1/2}u+x_c$下的映射。（它也是单位球在仿射函数$g(x)=P^{-1/2}(x-x_c)$下的逆映射）
+\subsubsection{Linear-fractional and perspective functions}
+本节介绍线性分式函数，这类函数比仿射函数更普遍但仍保留了凸性。
+\paragraph{The perspective function}
+定义透视函数（\textit{perspective function}）：$P:\mathbf{R}^{n+1} \rightarrow \mathbf{R}^n$，有定义域$\mathbf{dom} \ P=\mathbf{R}^n \times \mathbf{R}_{++}$，形式为$P(z,t)=z/t$。（此处，$\mathbf{R}_{++}$代表正数集合：$\mathbf{R}_{++}=\{x \in \mathbf{R} \ | \ x > 0\}$）
+透视函数缩放或标准化向量使得其最后一维分量为1并舍弃之。
+
+如图16所示，透视函数可被视为针孔摄像机（\textit{pin-hole camera}）。一个$\mathbf{R}^3$中的针孔摄像机包括一个不透明的水平面$x_3=0$，一个在原点的可透光的单一针孔，以及一个水平投影面$x_3=-1$。一个在摄像机上方点$x$（$x_3 > 0$）的物体，可在投影面上形成一个点映射$-(x_1/x_3,x_2/x_3,1)$。由于映射点的最后一维永远为-1，故可以舍弃，则$x$中一个点的映射表现为投影面上的$y=-(x_1/x_3,x_2/x_3)=-P(x)$。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/16.perspective function.png}
+    \caption{Pin-hole camera interpretation of perspective function}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+若$C \subseteq \mathbf{dom} \ P$为凸，则其映射：
+$$P(C)=\{P(x) \ | \ x \in C\}$$
+为凸。该结果可通过针孔摄像机直观的理解：一个凸的对象，经过针孔摄像机观察后，还是凸的。下面通过线段通过透视函数可映射为线段来说明这点，如图17所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.5]{picture/Chapter2/17.line segment viewed through perspective function.png}
+    \caption{Line segment viewed through perspective function.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+假设$x=(\tilde{x},x_{n+1})$，$y=(\tilde{y},y_{n+1}) \in \mathbf{R}^{n+1}$且$x_{n+1}>0$，$y_{n+1}>0$。则对于$0 \leq \theta \leq 1$，有：
+$$P(\theta x+(1-\theta)y)=\frac{\theta\tilde{x}+(1-\theta)\tilde{y}}{\theta x_{n+1} + (1-\theta)y_{n+1}}=\mu P(x)+(1-\mu)P(y)$$
+其中：
+$$\mu = \frac{\theta x_{n+1}}{\theta x_{n+1}+(1-\theta) y_{n+1}} \in [0,1]$$
+其中，$\theta$和$\mu$之间的关系是单调的：随着$\theta$在0到1之间变化（扫出线段$[x,y]$），$\mu$也在0到1之间变化（扫出线段$[P(x),P(y)]$）。这表明$P([x,y])=[P(x),P(y)]$。
+
+现假设$C$为凸，$C \subseteq \mathbf{dom} \ P$（即对于所有$x \in C$有$x_{n+1}>0$），下面说明$P(C)$的凸性。只需要说明对于任意$x,y \in C$，线段$[P(x),P(y)]$在$P(C)$中，且又有该线段是线段$[x,y]$在$P$中的映射，而$P(C)$是$C$在$P$中的映射，因此显然线段$[P(x),P(y)]$在$P(C)$中。
+
+凸集在透视函数下的逆映射也为凸：若$C \subseteq \mathbf{R}^n$为凸，则有：
+$$P^{-1}(C)=\{(x,t) \in \mathbf{R}^{n+1} \ | \ x/t \in C,\ t>0\}$$
+为凸。下面进行证明：假设$(x,t) \in P^{-1}(C), \ (y,s) \in P^{-1}(C)$，且$0 \leq \theta \leq 1$，则需要证明：
+$$\theta(x,t)+(1-\theta)(y,s) \in P^{-1}(C)$$
+即需证明：
+$$\frac{\theta x+(1-\theta)y}{\theta t+(1-\theta)s} \in C$$
+显然$\theta t + (1-\theta)s > 0$，因此有：
+$$\frac{\theta x+(1-\theta)y}{\theta t+(1-\theta)s}=\mu (x/t) + (1-\mu)(y/s)$$
+其中：
+$$\mu=\frac{\theta t}{\theta t+(1-\theta)s} \in [0,1]$$
+而$x/t \in C, \ y/s \in C$且$C$为凸，所以$\mu (x/t) + (1-\mu)(y/s) \in C$，得证。
+\paragraph{Linear-fractional functions}
+由仿射函数构成的透视函数称为线性分式函数（\textit{linear-fractional function}）。假设$g:\mathbf{R}^n \rightarrow \mathbf{R}^{m+1}$是仿射的，即：
+\begin{equation}
+g(x)=
+\begin{bmatrix}
+A \\
+c^T
+\end{bmatrix}
+x+
+\begin{bmatrix}
+b \\
+d
+\end{bmatrix}
+\end{equation}
+其中$A \in \mathbf{R}^{m \times n}, \ b \in \mathbf{R}^m, \ c \in \mathbf{R}^n$，且$d \in \mathbf{R}$。由$f=P \circ g$给出的函数$f:\mathbf{R}^n \rightarrow \mathbf{R}^m$，即：
+\begin{equation}
+f(x)=(Ax+b)/(c^Tx+d), \quad \mathbf{dom} \ f=\{x \ | \ c^Tx+d >0\}
+\end{equation}
+被称为线性分式函数【或投影函数（\textit{projective function}）】。若$c=0$且$d>0$，则$f$的定义域为$\mathbf{R}^n$，且$f$为仿射函数。所以，仿射函数和线性函数实际上是一种特殊的线性分式函数。
+
+可以方便地将线性分式函数表述为一个矩阵（2.36）与具有$(x,1)$形式的点相乘
+\begin{equation}
+Q=S
+\begin{bmatrix}
+A&b \\
+c^T&d
+\end{bmatrix}
+\in \mathbf{R}^{(m+1) \times (n+1)}
+\end{equation}
+即得到$(Ax+b,c^Tx+d)$。该结果被缩放与标准化后可使其最后一项为1，并得到$(f(x),1)$。
+
+可将$\mathbf{R}^n$与一个$\mathbf{R}^{n+1}$中一组射线的集合联系起来加以解释。将$\mathbf{R}^n$中的每一个点$z$与$\mathbf{R}^{n+1}$中的射线$\mathcal{P}(z)=\{t(z,1) \ | \ t>0\}$相关联，该射线的最后一项取正值。相反地，$\mathbf{R}^{n+1}$中的任意一条以原点为起点且最后一项为正值的射线，可被写为$\mathcal{P}(v)=\{t(v,1) \ | \ t \geq 0\}$，其中$v \in \mathbf{R}^{n}$。这种$\mathbf{R}^n$与最后一项为正值的射线组成的半空间投影关系$\mathcal{P}$是双射的（\textit{one-to-one and onto/bijection}）【one-to-one/injection为单射，onto/surjection为满射】。
+
+则式（2.35）的线性分式函数可被写为
+$$f(x)=\mathcal{P}^{-1}(Q\mathcal{P}(x))$$
+因此，由$x \in \mathbf{dom} \ f$，即$c^Tx+d>0$，则可形成$\mathbf{R}^{n+1}$内的射线$\mathcal{P}(x)$。矩阵$Q$对该射线进行线性转换来产生另一条射线$Q\mathcal{P}(x)$。由于$x \in \mathbf{dom} \ f$，所以该射线的最后一项为正，最终可对其进行逆投影转换以得到$f(x)$。\textcolor{red}{【投影函数本质是一种升维操作】}
+
+与透视函数类似，线性分式函数也能保留凸性。如果$C$为凸且位于$f$的定义域内（即$=c^T+d>0,\ x \in C$），则其映射$f(C)$为凸，简单证明如下：$C$为凸，则其经（2.34）仿射映射后为凸，则该映射在透视函数$P$下的映射为凸，即$f(C)$为凸。相似地，如果$C \subseteq \mathbf{R}^{m}$为凸，则其逆映射$f^{-1}(C)$为凸。
+
+\subparagraph{例1-条件概率} 假设$u$和$v$分别是取自集合$\{1,\dots,n\}$和$\{1,\dots,m\}$的随机变量，令$P_{ij}$表示$\mathbf{prob}(u=i,v=j)$。则条件概率$f_{ij}=\mathbf{prob}(u=i|v=j)$计算方式如下：
+$$f_{ij}=\frac{p_{ij}}{\sum^n_{k=1}p_{kj}}$$
+因此$f$为由$p$得到的一个线性分式映射。且如果$C$是一个关于$(u,v)$的联合概率的凸集，则关于$v$下的$u$的条件概率的集合也是凸的。
+\subsection{Generalized inequalities}
+\subsubsection{Proper cones and generalized inequalities}
+若一个锥$K \subseteq \mathbf{R}^n$满足下列条件，则是一个正常锥（\textit{proper cones}）:
+\begin{itemize}
+    \item $K$为凸
+    \item $K$为闭合的
+    \item $K$为实心的（\textit{solid}），即内部非空
+    \item $K$为尖角的（\textit{pointed}），即不包括直线（等价于$x \in K, -x \in K \Rightarrow x=0$，即不是半空间）
+\end{itemize}
+一个正常锥$K$可被用来定义一个广义不等式（\textit{generalized inequality}），它是$\mathbf{R}^n$中的一个偏序关系（\textit{partial ordering}），并具有$\mathbf{R}$中标准关系的许多特性\textcolor{red}{【例如自反性\textit{（reflexive）}、反对称性\textit{（antisymmetric）}与传递性\textit{（transitive）}】}。将正常锥$K$与$\mathbf{R}^n$中偏序关系间的关系定义为：
+$$x \preceq_K y \ \Longleftrightarrow \ y-x \in K$$
+$x \succeq_K y$需要写作$y \preceq_K x$。相似地，定义相关的严格偏序关系为：
+$$x \prec_K y \ \Longleftrightarrow \ y-x \in \mathbf{int}K$$
+其中$\mathbf{int}$表示内部，而$x \succ y$也需写作$y \prec x$。（为区分广义不等式$\preceq_K$与严格广义不等式，有时称$\preceq_K$为非严格广义不等式）
+
+当$K=\mathbf{R}_+$时，偏序关系$\preceq_K$为$\mathbf{R}$中一般的$\leq$关系，且严格偏序关系$\prec_K$与$\mathbf{R}$中一般的<关系一致。所以$\mathbf{R}$中的普通不等式是一种特殊的广义不等式。
+\subparagraph{例1-非负象限与分量不等式}
+非负象限$K=\mathbf{R}^n_+$是一个正常锥。相关的广义不等式$\preceq_K$对应于向量之间的分量不等式，即：$x \preceq_K y$意味着$x_i \leq y_i, \ i=1,\dots,n$。相关的严格不等式对应于严格分量不等式，即：$x \prec_K y$意味着$x_i < y_i, \ i=1,\dots,n$。
+
+与非负象限相关的非严格与严格的偏序频繁出现，因此可以将下标省去，采用符号$\prec$与$\preceq$。
+\subparagraph{例2-半正定锥和矩阵不等式}
+半正定锥$\mathbf{S}^n_+$是一个$\mathbf{S}^n$内的正常锥。相关的广义不等式$\preceq_K$为常见的矩阵不等式，即：$x \preceq_K y$意味着$Y-X$是半正定的。$\mathbf{S}^n_+$的内部包括正定矩阵，因此严格广义不等式与常见的对称矩阵之间的严格不等式一致，即：$x \prec_K y$意味着$Y-X$是正定的。
+
+此处，偏序关系也频繁出现，因此可以将下标省去：对于对称矩阵，简单写作$X \preceq Y$或$X \prec Y$，表示与半正定锥相关的广义不等式。
+\subparagraph{例3-$[0,1]$上的非负多项式锥}定义$K$为：
+$$K=\{c \in \mathbf{R}^n \ | \ c_1+c_2t+\dots+c_nt^{n-1} \geq 0 \ \text{for} \ t \in [0,1]\}$$
+即，$K$为关于$[0,1]$上非负的$n-1$维（系数）多项式的锥。$K$是一个正常锥，其内部为区间$[0.1]$上为正值的多项式系数的集合。
+
+对于所有$t \in [0,1]$，当且仅当：
+$$c_1+c_2t+\dots+c_nt^{n-1} \leq d_1+d_2t+\dots+d_nt^{n-1}$$
+时，两个向量$c,d \in \mathbf{R}^n$才满足$c \preceq_K d$。
+\paragraph{广义不等式的特性}
+一个广义不等式满足下述特性：
+\begin{itemize}
+    \item $\preceq_K$具有可加性：若$x \preceq_K y$且$u \preceq_K v$，则有$x+u \preceq_K y+v$
+    \item $\preceq_K$具有传递性：若$x \preceq_K y$且$y \preceq_K z$，则$x \preceq_K z$
+    \item $\preceq_K$具有缩放性：若$x \preceq_K y$且$\alpha \geq 0$，则$\alpha x \preceq_K \alpha y$
+    \item $\preceq_K$具有自反性：$x \preceq_K x$
+    \item $\preceq_K$具有反对称性：若$x \preceq_K y$且$y \preceq_K x$，则$x=y$
+    \item $\preceq_K$对于极限运算是保序的：若对于$i=1,2,\dots$有$x_i \preceq_K y_i$，当$i \rightarrow 0$时，$x_i \rightarrow x$且$y_i \rightarrow y$，有$x \preceq_K y$
+\end{itemize}
+相应的严格广义不等式$\prec_K$满足下列特性：
+\begin{itemize}
+    \item 若$x \prec_K y$，则有$x \preceq_K y$
+    \item 若$x \prec_K y$且$u \prec_K v$，则$x+u \prec_K y+v$
+    \item 若$x \prec_K y$且$\alpha > 0$，则$\alpha x \prec_K \alpha y$
+    \item $x \nprec_K x$
+    \item 若$x \preceq_K y$且，则对于足够小的$u$和$v$，有$x+u \prec_K y+v$
+\end{itemize}
+上述特性可由自$\preceq_K$与$\prec_K$的定义与正常锥的特性导出。
+\subsubsection{Minimum and minimal elements}
+广义不等式的符号（$\preceq_K$与$\prec_K$）是为了与$\mathbf{R}$中的普通不等式的符号（$\leq$与$<$）类比。虽然广义不等式保留了普通不等式的许多特性，但一些重要的特性并未保留。其中，最显著的重要区别是$\mathbf{R}$中的$\leq$是线序列：任意两点都是可比的，即：要么$x \leq y$，要么$y \leq x$。但广义不等式不具备该特性。因此，类似最小值与最大值这一的概念在广义不等式中更加复杂。本节将简单讨论这些概念。
+
+当对于所有$y \in S$，有$x \preceq_K y$时，可称$x \in S$是$S$中（关于广义不等式$\preceq_K$）的最小元素。$S$中的最大元素的定义方法与之类似。若一个集合有最小或最大元素，则其是独特的。一个相近的概念是极小值（\textit{minial element}）。仅当$y=x$时，有$y \in S$，$y \preceq_K x$，则可称$x \in S$为$S$的一个（关于$\preceq_K$的）极小值。极大值的定义与之类似。一个集合可以有许多不同的极小值与极大值。
+
+可通过简单的集合符号表示最小值与极小值。当且仅当：
+$$S \subseteq x+K$$
+时，点$x \in S$是$S$的最小值。其中，$x+K$表示（根据$\preceq_K$）所有与$x$可比，且大于等于$x$的点。当且仅当：
+$$(x-K) \cap S =\{x\}$$
+时，点$x \in S$是$S$的极小值。其中，$x-K$表示（根据$\preceq_K$）所有与$x$可比，且小于等于$x$的点，它们当中与$S$的唯一交点只有$x$。
+
+对于包含$\mathbf{R}$中常见序列的$K=\mathbf{R}_+$，最小值与极小值的概念是一样的，且与集合最小值的常规定义一致。
+
+\subparagraph{例1}锥$\mathbf{R}^2_+$包括$\mathbf{R}^2$内的分量不等式，可以给出关于最小值与极小值的简单图形化描述。不等式$x \preceq y$意味着$y$在$x$的右上方。如图18所示，$x \in S$为集合$S$的最小值意味着$S$中的其他点都位于$x$的右上方。$x$为集合$S$的极小值意味着，$S$中没有其他点位于$x$的左下方。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/18.minimum and minimal elements.png}
+    \caption{Minimum and minimal elements.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+\subparagraph{例2-对称矩阵的最小值与极小值}将每一个$A \in \mathbf{S}^n_{++}$对应于一个中心位于原点的椭球：
+$$\varepsilon_A=\{x \ | \ x^TA^{-1}x \leq 1\}$$
+当且仅当$\varepsilon_A \subseteq \varepsilon_B$时，有$A \preceq B$。给定$v_1,\dots,v_k \in \mathbf{R}^n$，并定义包含点$v_1,\dots,v_k$的椭球的集合：
+$$S=\{P \in \mathbf{S}^n_{++} \ | \ v_i^TP^{-1}v_i \leq 1, i=1,\dots,k\}$$
+如图19所示，集合$S$没有最小值：任何包含点$v_1,\dots,v_k$的椭球，都可以找到另一个包含这些点但不可比较的椭球。但集合$S$有极小值：若一个椭球包含这些点，但其他更小的椭球没有，则该椭球是极小的（例如$\varepsilon_2$）。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.8]{picture/Chapter2/19.elipsoid in R2.png}
+    \caption{Elipsoid in $R^2$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+\subsection{Separating and supporting hyperplanes}
+\subsubsection{Separating hyperplane theorem}
+本节介绍分离超平面定理（\textit{Separating hyperplane theorem}），即使用超平面或仿射函数分离不相交的凸集。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.8]{picture/Chapter2/20.Separating hyperplane.png}
+    \caption{Separating hyperplane.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+如图2.20所示，假设$C$和$D$是非空的不相交凸集（即$C \cap D = \emptyset$），则存在$a \neq 0$和$b$，使得对于所有$x \in C$，有$a^Tx \leq b$；且对于所有$x \in D$，有$a^Tx \geq b$。换言之，仿射函数$a^Tx -b$在$C$上是非正的，在$D$上是非负的。则超平面$\{x \ | \ a^Tx = b \}$被称为集合$C$与$D$的分离超平面，或被称做分离了$C$和$D$。
+
+\paragraph{Proof of separating hyperplane theorem}
+考虑如下特例：假设$C$与$D$间的欧几里得距离为
+$$\mathbf{dist} (C,D)=inf \{\Vert u-v \Vert_2 \ | \ u \in C, v \in D\}$$
+正，且存在达到最小距离的点$c \in C$与$d \in D$，即$\Vert c -d \Vert_2 = \mathbf{dist}(C,D)$，（当$C$和$D$是闭合的，且其中一个有界时，上述情况成立；对于两个闭合无界集合，可能找不到这样的两个点，例如$C=\{(x,1+e^x) \ | \ x \in \mathbb{R}\}$与$D=\{(x,0) \ | \ x \in \mathbb{R}\}$）\textcolor{red}{【有界集：可被包含在任何有限半径的球内；闭集：包含所有它的极限点。例如，实数集$\mathbb{R}$虽然是无界集，但是一个闭集】}。
+
+定义（其中的$a$和$b$均可由$\Vert x-c \Vert_2^2=\Vert x-d \Vert_2^2$转换为$a^Tx=b$的形式得到）：
+$$a=d-c, \ b = \frac{\Vert d \Vert_2^2 - \Vert c \Vert_2^2}{2}$$
+
+则可证明仿射函数：
+$$f(x)=a^Tx-b = (d-c)^T(x-1/2(d+c)) $$
+在$C$上是非正的，在$D$上是非负的；即，超平面$\{x \ | \ a^Tx = b \}$分离了$C$和$D$。这个超平面垂直于线段$cd$，且穿过其中点，如图2.21所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.8]{picture/Chapter2/21.Construction of a separating hyperplane.png}
+    \caption{Construction of a separating hyperplane between two convex sets.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+此处采用反证法证明$f$在$D$上是非负的，而$f$在$C$上为非正的证明与之类似。假设存在一点$u \in D$，满足：
+\begin{equation}
+f(u)= (d-c)^T(u-1/2(d+c))<0
+\end{equation}
+则有：
+$$f(u)= (d-c)^T(u-d+1/2(d-c))=(d-c)^T(u-d)+(1/2)\Vert d-c \Vert^2_2$$
+其最后一项为正，则结合式（2.37）可得$(d-c)^T(u-d)<0$，进而有：
+$$\left.\frac{d}{dt} \Vert d+t(u-d)-c \Vert_2^2 \right|_{t=0}=2[d+0(u-d)-c]^T(u-d)=2(d-c)^T(u-d)<0$$
+即$\Vert d+t(u-d)-c \Vert_2^2$对于一个$0 \leq t \leq 1$内足够小的$t$有单调减，即存在一个$t$使之满足：
+$$\Vert d + t(u-d) -c \Vert_2 < \Vert d+0(u-d)-c \Vert_2 =\Vert d-c \Vert_2$$
+换言之，即$D$内存在某点$d+t(u-d)$相较点$d$更接近点$c$，这显然与前提矛盾，故假设不成立。
+\subparagraph{例1-一个仿射集和一个凸集的分离}
+假设$C$是凸集且$D$是仿射集，即$D=\{Fu+g \ | \ u \in \mathbf{R}^m \}$，其中$F \in \mathbf{R}^{n \times m}$。设$C$与$D$不相交，则根据分离超平面定理，有$a \neq 0$与$b$使得对于所有$x \in C$有$a^Tx \leq b$，对于所有$x \in D$有$a^Tx \geq b$。
+
+则有$a^T(Fu+g) \geq b$，即$a^TFu \geq b - a^Tg$。而当且仅当常数项$a^TF=0$时，才有$\mathbf{R}^m$中的线性函数$a^TFu$有界，因此$b \leq a^Tg$。
+因此，存在一个$a \neq 0$，使得$F^Ta=0$，且对于所有的$x \in C$有$a^Tx \leq b \leq a^Tg$。
+\paragraph{Strict separation}
+当上述分离超平面满足更强约束：对于所有$x \in C$有$a^Tx<b$，且对于所有$x \in D$有$a^Tx >b$，则其被称为集合$C$与$D$的严格分离。
+
+通常而言，不相交的凸集不一定被一个超平面严格分离。但在许多特例中，可以建立起严格分离。
+\subparagraph{例1-一个点和一个闭合凸集的严格分离}令$C$为一个闭合凸集，且点$x_0 \notin C$，则存在一个超平面使$x_0$严格分离于集合$C$。下面进行证明：
+
+对于足够小的$\epsilon > 0$，集合$C$与$B(x_0,\epsilon)$之间没有交集。根据分离超平面定理，存在$a \neq 0$与$b$满足对于$x \in C$有$a^Tx \leq b$，对于$x \in B(x_0, \epsilon)$有$a^Tx \geq b$。
+
+根据$B(x_0,\epsilon)=\{x_0+u \ | \ \Vert u \Vert_2 \leq \epsilon \}$，可将第二个条件表述为对于所有的$\Vert u \Vert_2 \leq \epsilon$，有：
+$$a^T(x_0+u) \geq b$$
+当$u=-\epsilon a/\Vert a \Vert_2$时，上式左边取最小值，即：
+$$a^Tx_0-\epsilon \Vert a \Vert_2 \geq b$$
+因此，仿射函数
+$$f(x)=a^Tx-b-\epsilon \Vert a \Vert_2 /2$$
+在集合$C$上为负，在点$x_0$为正。
+
+结合严格分离可证明：一个闭合凸集$C$为所有包含它的半空间的交集$S$。
+首先，对于点$x \in C$，由于其在所有半空间中，因此必然在所有半空间的交集$S$中，则有$x \in C \Rightarrow x \in S$成立。同时需证明$x \in S \Rightarrow x \in C$也成立：假设存在点$x \in S$，且$x \notin C$，则存在一个超平面使得$x$与$C$严格分离，即存在一个包含$C$但不包含$x$的半空间，因此有$x \notin S$，与假设矛盾。
+\paragraph{Converse separating hyperplane theorems}
+分离超平面定理的逆定理（存在关于一个$C$与$D$的分离超平面，则$C$与$D$不相交）是不成立的。例如，存在分离超平面$x=0$分离$C=D=\{0\} \subseteq \mathbf{R}$，但显然两者相交。
+
+通过对$C$与$D$添加条件，可以推导出许多逆分离定理。例如，若$C$与$D$是凸集，其中$C$是开集，并存在一个仿射函数$f$在$C$上是非正的且在$D$上是非负的（即当且仅当它们间存在一个分离超平面时），则$C$和$D$是不相交的。（假设$f$在$C$上为0，则$f$可在该点领域取正值，与$f$在$C$上是非正矛盾。因此$f$必须在$C$上为负，又其在$D$上为非负，故$C$和$D$不相交。）
+\subparagraph{例1-严格线性不等式的择一定理}
+下述两组线性不等式，有且仅有一个会成立（有解）
+\begin{equation}
+Ax \prec b
+\end{equation}
+\begin{equation}
+\lambda \neq 0, \ \lambda \succeq 0, \ A^T\lambda = 0, \ \lambda^Tb \leq 0
+\end{equation}
+证明如下：
+当不等式（2.38）不成立时，有凸集$C$与$D$不相交：
+$$C=\{b-Ax \ | \ x \in \mathbf{R}^n\}, \ D=\mathbf{R}^m_{++}=\{y \in \mathbf{R}^m \ | \ y \succ 0\}$$
+根据分离超平面定理的逆定理，当$C$与$D$不相交时，两者之间存在一个分离超平面：$\lambda \in \mathbf{R}^m$且$\mu \in \mathbf{R}$满足：对于$C$有$\lambda^Ty=\lambda^T(b-Ax) \leq \mu$，对于$D$有$\lambda^Ty \geq \mu$。根据前者，若一个仿射函数有界，则有$\lambda^TA = 0$且$\lambda^Tb \leq \mu$；根据后者，由于$y > 0$，则有$\lambda \succeq 0$且$\mu \leq 0$。综上可得不等式（2.39）成立。
+
+\subsubsection{Supporting hyperplanes}
+假设$C \subseteq \mathbf{R}^n$，且$x_0$为其边界$\mathbf{bd} \ C$上的一点，即：
+$$x_0 \in \mathbf{bd} \ C=\mathbf{cl} \ C \setminus \mathbf{int} \ C$$
+若对于所有$x \in C$，$a \neq 0$满足$a^Tx \leq a^Tx_0$，则超平面$\{x \ | \ a^Tx=a^Tx_0\}$被称作$C$在点$x_0$的支撑超平面（\textit{supporting hyperplanes}）。这等价于点$x_0$和集合$C$被超平面$\{x \ | \ a^Tx=a^Tx_0\}$分离。其图形化解释为超平面$\{x \ | \ a^Tx=a^Tx_0\}$在点$x_0$处垂直于$C$，且半空间$\{x \ | \ a^Tx \leq a^Tx_0\}$包含C，如图2.22所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/22.Supporting hyperplane.png}
+    \caption{Supporting hyperplane.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+当集合$C$为凸时，可由分离超平面定理很快推出支撑超平面定理：对于任意凸集$C$的边界上任意一点$x_0 \in \mathbf{bd} \ C$，在点$x_0$处存在$C$的一个支撑超平面。此处区分两个例子：
+若$C$的内部为空$\mathbf{int} \ C = \emptyset$，则$C$必处于低于$n$维的仿射集中（例如二维空间中的线段，三维空间中的一个圆片，其相对内部不为空，即$\mathbf{ri} \ C \neq \emptyset$，且整个为其边界，即$x_0 \in \mathbf{ri} \ C$），且任何包含该仿射集的超平面包含$C$和$x_0$，则其是一个平凡支撑超平面：$a^Tx = \mu = a^Tx_0, \ x \in \mathbf{ri} \ C$。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.5]{picture/Chapter2/23.n=2.png}
+    \caption{$\mathbf{int} \ C = \emptyset, \ n=2$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+若$C$的内部是非空的（$\mathbf{int} \ C \neq \emptyset$），则可直接对集合$\{x_0\}$和$\mathbf{int} \ C$应用分离超平面定理得出支撑超平面定理：$a^Tx \leq \mu \leq a^Tx_0, \ x \in \mathbf{int} \ C$。
+
+支撑超平面定理也存在部分逆命题（\textit{partial converse}）：如果一个集合是闭的，具有非空内部，并且其边界上每个点均存在支撑超平面，那么它是凸的。
+\subsection{Dual cones and generalized inequalities}
+\subsubsection{Dual cones}
+令$K$是一个锥，则集合
+\begin{equation}
+K^*=\{y \ | \ x^Ty \geq 0 \ for \ all \ x \in K\}
+\end{equation}
+被称为$K$的对偶锥（\textit{dual cone}）。$K^*$永远是一个凸锥，即使原锥$K$不是凸的。
+
+几何上，当且仅当$-y$是在原点支撑$K$的超平面的法线时，才有$y \in K^*$，如图2.24所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.5]{picture/Chapter2/24.Dual cone.png}
+    \caption{Dual cone.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+\paragraph{例1-子空间}一个子空间$V \subseteq \mathbf{R}^n$（$V$为锥）的对偶锥是其正交补空间（\textit{orthogonal complement}）$V^\perp =\{y \ | \ v^Ty=0 \ for \ all \ v \in V\}$
+\paragraph{例2-非负象限}锥$\mathbf{R}^n_+$是其自身的对偶锥：
+$$x^Ty \geq 0 \ for \ all \ x \succeq 0 \Longleftrightarrow y \succeq 0$$
+这种锥被称为是自对偶的（\textit{self-dual}）。
+\paragraph{例3-半正定锥}在对称的$n \times n$矩阵的集合$\mathbf{S}^n$中，规定其标准内积为迹运算：$\mathbf{tr}(XY)=\sum^n_{i,j=1}X_{ij}Y_{ij}$。半正定锥$\mathbf{S}^n_+$是自对偶的，即对于$X,Y \in \mathbf{S}^n$，
+$$\mathbf{tr}(XY) \geq 0 \ for \ all \ X \succeq 0 \Longleftrightarrow Y \succeq 0$$
+证明如下：假设$Y \notin \mathbf{S}^n_+$，则存在$q \in \mathbf{R}^n$，使得：
+$$q^T Y q = \mathbf{tr} (q^T Y q) = \mathbf{tr}(qq^TY) < 0$$
+因此，半正定矩阵$X=qq^T$满足$\mathbf{tr}(XY)<0$，即$Y \notin (\mathbf{S}^n_+)^*$。
+
+再假设$X,Y \in \mathbf{S}^n_+$。而$X$可由其特征分量表示：$X=\sum^n_{i=1}\lambda_i q_i q_i^T$，其中$\lambda_i \geq 0, \ i=1,\dots, n$，则有：
+$$\mathbf{tr}(YX)=\mathbf{tr}(Y\sum^n_{i=1}\lambda_i q_i q_i^T)=\sum^n_{i=1}\lambda_i q^T_i Y q_i \geq 0$$
+即$Y \in (\mathbf{S}^n_+)^*$。综上有$\mathbf{S}^n_+ =(\mathbf{S}^n_+)^*$
+\paragraph{例4-范数锥的对偶}令$\Vert · \Vert$为$\mathbf{R}^n$中的一个范数。与其相关的锥$K=\{(x,t) \in \mathbf{R}^{n+1} \ | \ \Vert x \Vert \leq t\}$的对偶是由对偶范数$\Vert u \Vert_*=sup \{x^Tu \ | \ \Vert x \Vert \leq 1\}$定义的锥，即：
+$$K^*=\{(u,v) \in \mathbf{R}^{n+1} \ | \ \Vert u \Vert_* \leq v\}$$
+为证明上述结论，需要证明：
+$$(x,t)^T (u,v) = x^Tu+tv \geq 0 \ whenever \ \Vert x \Vert \leq t \Longleftrightarrow \Vert u \Vert_* \leq v$$
+首先，证明右边关于$(u,v)$的条件可推导出左边的条件：首先当$t=0$时，显然有$x=0$，进而显然有$x^Tu+tv \geq 0$；其次，当$t>0$时，假设$\Vert u \Vert_* \leq v$，且有$\Vert x \Vert \leq t$，即有$\Vert -x/t \Vert \leq 1$。由对偶范数的定义，可得：
+$$(-x/t)^Tu \leq \Vert u \Vert_*=sup\{(-x/t)^Tu \ | \ \Vert -x/t \Vert \leq 1\} \leq v$$
+即有$x^Tu + tv \geq 0$。
+
+再次，证明左边条件可推出右边条件。假设$\Vert u \Vert_* > v$，即右边条件不成立。则可由对偶范数的定义得，存在一个$-x$满足$\Vert -x \Vert \leq 1$且$(-x)^T u > v$，即有$x^Tu+v <0$。这与$t=1$时，有$x^Tu + v \geq 0$矛盾，故假设不成立。得证。
+
+对偶锥具有如下性质：
+\begin{itemize}
+    \item $K^*$是闭合的且为凸
+    \item $K_1 \subseteq K_2$意味着$K^*_2 \subseteq K^*_1$
+    \item 若$K$内部非空，则$K^*$是尖的（\textit{pointed}）
+    \item 若$K$的闭包是尖的，则$K^*$内部非空
+    \item $K^{**}$是$K$的凸包的闭包（因此，若$K$为凸且闭合，则$K^{**}=K$）
+\end{itemize}
+上述性质说明，若$K$为正常锥，则其对偶$K^*$也为正常锥，且$K^{**}=K$。
+\subsubsection{Dual generalized inequalities}
+假设凸锥$K$为正常锥，则其对应一个广义不等式$\preceq_K$。且其对偶锥$K^*$也是正常锥，并对应一个广义不等式$\preceq_{K^*}$。$\preceq_{K^*}$被称为$\preceq_K$的对偶广义不等式。广义不等式及其对偶具有如下的重要性质：
+\begin{itemize}
+    \item 当且仅当对于所有$\lambda \succeq_{K^*} 0$，有$\lambda^Tx \leq \lambda^Ty$时，$x \preceq_K y$成立
+    \item 当且仅当对于所有$\lambda \succeq_{K^*} 0$且$\lambda \neq 0$，有$\lambda^Tx < \lambda^Ty$时，$x \prec_K y$成立
+\end{itemize}
+由于$K=K^{**}$，$\preceq_{K^*}$的对偶广义不等式为$\preceq_K$。所以当广义不等式和其对偶交换时，上述特性仍然保留。作为一个特例，当且仅当对于所有$x \succeq_K 0$，有$\lambda^Tx \leq \mu^Tx$时，$\lambda \preceq_{K^*} \mu$成立。
+\paragraph{例1-线性严格广义不等式的择一定理}假设$K \subseteq \mathbf{R}^m$为正常锥，相应的严格广义不等式为：
+\begin{equation}
+    Ax \prec_K b
+\end{equation}
+其中$x \subseteq \mathbf{R}^n$。可以推导出关于该不等式的择一定理。
+
+假设该不等式不成立，即仿射集$\{b-Ax \ | \ x \in \mathbf{R}^n \}$与开放的凸集$\mathbf{int} K$不相交。则存在一个分离超平面，即一个非零$\lambda \in \mathbf{R}^m$与$\mu \in \mathbf{R}$使得所有$x$满足$\lambda^T(b-Ax) \leq \mu$，且所有$y \in \mathbf{int} K$满足$\lambda^Ty \geq \mu$。第一个条件说明$A^T\lambda=0$且$\lambda^Tb \leq \mu$。第二个条件说明$\lambda \in K^*$且$\mu \leq 0$。
+
+将上述所有条件汇总，则可得式（2.41）不成立时，存在满足下列条件的$\lambda$：
+\begin{equation}
+    \lambda \neq 0, \ \lambda \succeq_{K^*} 0, \ A^T\lambda=0, \ \lambda^Tb \leq 0
+\end{equation}
+
+现在证明若式（2.42）成立，则不等式系统（2.41）不成立：假设两个不等式系统都成立，则由$\lambda \neq 0$，$\lambda \succeq_{K^*} 0$，且$b-Ax \succ_K 0$可得$\lambda^T(b-Ax)>0$。但由$A^T\lambda =0$又可得$\lambda^T(b-Ax)=\lambda^Tb \leq 0$，两者矛盾。
+
+因此，不等式系统（2.41）与（2.42）是择一的：对于任何$A$，$b$，只有一个不等式系统是成立的。这是对式（2.38）与（2.39）择一定理的推广。
+\subsubsection{Minimum and minimal elements via dual inequalities}
+可以使用对偶广义不等式特性化\textcolor{red}{【数学中，对象的特性化是指一组条件，虽然不同于对象的定义，但与之逻辑等价】}（可能非凸）集合$S \subseteq \mathbf{R}^m$的最小值与极小值，该集合与由正常锥$K$引出的广义不等式相关。
+\paragraph{Dual characterization of minimum element}
+首先考虑最小元的表述：当且仅当对于所有$\lambda \succ_{K^*} 0$，$x$是$\lambda^Tz$在$z \in S$上唯一极小元（\textit{unique minimizer}）时，$x$是$S$中关于$\preceq_K$的最小元。几何上，这意味着对于任何$\lambda \succ_{K^*} 0$，超平面
+$$\{y \ | \ \lambda^T(y-x)=0\}$$
+是$S$在$x$点的严格支撑超平面（严格支撑超平面意味着超平面与$S$仅在$x$点相交）。且集合$S$的凸性并不是必须的，如图2.25所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.7]{picture/Chapter2/25.Dual characterization.png}
+    \caption{Dual characterization of minimum element.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+为证明该结论，首先证明若$x$是$S$上的最小元，则对于任意$\lambda \succ_{K^*} 0$，$x$是$\lambda^Tz$在$z \in S$上的唯一极小元：假设$x$是$S$上的最小元，即对于所有$z \in S$，有$x \preceq_K z$。令$z \in S$，$z \neq x$。因为$x$是$S$的最小元，则有$z-x \succeq_{K^*} 0$。由$\lambda \succ_{K^*} 0$，$z-x \succeq_K 0$，与$z-x \neq 0$可得$\lambda^T(z-x)>0$。由于$z$是$S$中不等于$x$的一个任意元素，这证明了$x$是$\lambda^Tz$在$z \in S$上的唯一极小元。
+
+相对地，证明若对于任意$\lambda \succ_{K^*} 0$，$x$是$\lambda^Tz$在$z \in S$上的唯一极小元，则$x$是$S$上的最小元：假设对于所有$\lambda \succ_{K^*} 0$，$x$是$\lambda^Tz$在$z \in S$上的唯一极小元，但$x$不是$S$上的最小元。则存在$z \in S$且$z \not\succeq_K x$。由于$z-x \not\succeq_K 0$，则存在$\tilde{\lambda} \succeq_{K^*} 0$使得$\tilde{\lambda}^T(z-x)<0$。因此对于$\tilde{\lambda}$邻域内的$\lambda \succ_{K^*} 0$有$\lambda^T(z-x)<0$。这与$x$是$\lambda^Tz$在$S$上的唯一极小元的假设相矛盾，因此$x$一定是$S$上的最小元。
+
+\paragraph{Dual characterization of minimal elements}
+再考虑极小元的表述，其必要条件与充分条件有所不同。如图2.26所示，若$\lambda \succ_{K^*} 0$，且$x$使得$\lambda^Tz$在$z \in S$上最小，则$x$是极小元【区别于最小元，不是对于所有$\lambda$】。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.8]{picture/Chapter2/26.minimal.png}
+    \caption{Dual characterization of minimal element.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+为证明这点，假设$\lambda \succ_{K^*} 0$，且$x$使得$\lambda^Tz$在$S$上最小，但$x$不是极小元。即存在一个$z \in S$，$z \neq x$，且$z \preceq_K x$。则有$\lambda^T(x-z)>0$，这与$x$是$\lambda^Tz$上的最小值的假设相矛盾。
+
+上述表述的逆命题通常是不成立的：如图2.27所示，点$x$可以是$S$上的极小元，但对任何$\lambda$，都不是$\lambda^Tz$在$z \in S$上的最小值。图2.27也表明了凸性对于使得该逆命题成立的重要性：假设$S$为凸，则有对于任意的极小元$x$，存在一个非零的$\lambda \succeq_{K^*} 0$，使得$x$是$\lambda^Tz$上的最小值。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter2/27.converse of minimal.png}
+    \caption{A minimal element of a nonconvex set.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+为证明这点，假设$x$是极小值，则有${((x-K) \ \backslash \ \{x\}) \cap S = \emptyset}$\textcolor{red}{【$\{x\}$表示差集，即移除点$x$】}。对凸集$(x-K) \ \backslash \ \{x\}$和$S$应用分离超平面定理，可得出存在$\lambda \neq 0$与$\mu$，满足对于所有的$y \in K$有$\lambda^T(x-y) \leq \mu$，且对于所有$z \in S$有$\lambda^Tz \geq \mu$。由第一个不等式可得$\lambda \succeq_{K^*} 0$。由于$x \in S$且$x \in x-K$，则有$\lambda^Tx=\mu$，进而第二个不等式实际表明了$\mu$是$\lambda^Tz$在$S$上的最小值。因此，当$\lambda \neq 0$且$\lambda \succeq_{K^*} 0$时，$x$使得$\lambda^Tz$在$S$上的最小。
+
+上述逆定理不可以进一步强化为$\lambda \succ_{K^*} 0$\textcolor{red}{【各个方向都不为0】}。如图2.28所示，点$x$可以是凸集$S$的极小值点，但对于任意的$\lambda \succ_{K^*} 0$，$x$都无法使得$\lambda^Tz$在$z \in S$上最小（当$\lambda=(1,0)$时，$x$可使$\lambda^Tz$在$S$上最小，但$\lambda=(1,0)$不是严格正向量）。另外，在$\lambda \succeq_{K^*} 0$的条件下，并非任何使得$\lambda^Tz$在$z \in S$上取最小值的点，都是$S$的极值点。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.8]{picture/Chapter2/28.Cunterexamples of minimal and minimizer.png}
+    \caption{Cunterexamples of minimal of $S$ and minimizer of $\lambda^Tz$ over $S$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+\paragraph{Pareto optimal production frontier} 考虑一种需要$n$种资源（例如劳动力、电力、天然气和水）以生产的产品。该产品可由多种方式进行生产，每一种生产方法对应一个资源向量$x \in \mathbf{R}^n$，其中$x_i$代表该种方法下消耗的资源$i$的量。假设$x_i \geq 0$（即，生产方法是消耗资源的）且资源是有价值的（所以用越少的资源越好）。定义产品集合$P \subseteq \mathbf{R}^n$表示所有生产方法对应的资源向量的集合。
+
+若某生产方法的资源向量在分量不等式下是$P$极小元，则该生产方法为帕累托最优（\textit{Pareto optimal}）或有效的（\textit{efficient}）。$P$的极小元的集合为有效生产前沿（\textit{efficient production frontier}）。下面给出帕累托最优化的一个简单解释，若一种生产方法的资源向量为$x$，另一种生产方法的资源向量为$y$，若对于所有的$i$有$x_i \leq y_i$，且对于某些$i$有$x_i < y_i$，则称第一种生产方法优于第二种。换言之，若一种生产方法使用的每种资源都不超过另一种生产方法，且至少一种资源使用更少，则该生产方法优于另一种生产方法。这对应着$x \preceq y$，$x \neq y$。因此可以说：若没有更优的生产方式，则该生产方式为帕累托最优的或有效的。
+
+可以通过在资源向量集合$P$上，使用任何满足$\lambda \succ 0$的$\lambda$求解
+$$\lambda^T x=\lambda_1 x_1 + \dots + \lambda_i x_i$$
+的最小值来寻找帕累托最优生产方式。这里的$\lambda$有一个简单的解释：$\lambda_i$是资源$i$的价格。通过在$P$上最小化$\lambda^Tx$，则可以找到整体上最便宜的生产方式。只要价格为正，所得出的生产方式就被保证是有效的。如图2.29所示，展示了包含labor和fuel两种资源的一种产品的帕累托前沿。其中$x_1$，$x_2$和$x_3$是有效的，而$x_4$与$x_5$不是因为$x_2$使用的燃料不多于它们，且人力小于它们。另外，$x_1$和$x_3$可通过对任意价格向量$\lambda \succeq 0$求总体成本$\lambda^Tx$的最小值得到，但$x_2$不可以，即$x_2$无法使得总成本最小。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.8]{picture/Chapter2/29.Pareto frontier in R2.png}
+    \caption{A pareto frontier in $\mathbf{R}^2$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+\newpage
+\section{Convex functions}
+\subsection{Basic properties and examples}
+\subsubsection{Definition}
+若$\mathbf{dom} \ f$为凸，且对于所有$x, \ y \in \mathbf{dom} \ f$与$0 \leq \theta \leq 1$有：
+\begin{equation}
+    f(\theta x +(1-\theta)y) \leq \theta f(x)+(1-\theta)f(y)
+\end{equation}
+则函数$f:\mathbf{R}^n \rightarrow \mathbf{R}$为凸。
+
+如图3.1所示，几何上，该不等式代表着点$(x,f(x))$与点$(y,f(y))$之间的线段，即从$x$到$y$的弦（\textit{chord}），位于$f$之上。若当$x \neq y$且$0 < \theta <1 $时，式(3.1)为严格不等式，则函数$f$为严格凸（\textit{strictly convex}）。
+
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter3/1.Graph of a convex function.png}
+    \caption{Graph of a convex function.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+若$-f$为凸，则称$f$为凹的（\textit{concave}）；且若$-f$为严格凸，则$f$为严格凸的。
+
+仿射函数均具有式（3.1）的形式，因此，所有仿射函数（也所有线性函数）既是凸的也是凹的。相反地，任何既为凸也为凹的函数是仿射的。
+
+当且仅当在定义域上任意一段，函数均为凸时，该函数才为凸函数。换言之，当前仅当对于任意$x \in \mathbf{dom} \ f$与所有的$v$，函数$g(t)=f(x+tv)$在其定义域内为凸（$\{ t \ | \ x+tv \in \mathbf{dom} \ f \}$），$f$才为凸。该特性可方便地被应用于检查一个函数是否为凸函数。
+
+关于凸函数的分析已经非常成熟，此处不会进一步展开。例如，一个重要的特性是，凸函数在其定义域的相对内部是连续的，仅在其相对边界可以是不连续的。
+\subsubsection{Extended-value extensions}
+通过定义一个凸函数在其定义域外的值为$\infty$，可以方便地将其拓展至全部$\mathbf{R}^n$。若$f$为凸，则可定义其扩充实值函数（\textit{extended real-value function}）$\tilde{f}:\mathbf{R}^n \rightarrow \mathbf{R} \cup \{ \infty \}$为：
+$$
+\tilde{f}(x)=\begin{cases}
+f(x), & x \in \mathbf{dom}\ f \\
+\infty, & x \notin \mathbf{dom}\ f
+\end{cases}
+$$
+
+扩充函数$\tilde{f}$的定义域为$\mathbf{R}^n$，值域为$\mathbf{R} \cup \{ \infty \}$。且由扩充函数$\tilde{f}$可推求原函数$f$的定义域$\mathbf{dom} \ f =\{x \ | \ \tilde{f}(x) < \infty\}$。
+
+由于无须明确描述定义域或在每次涉及$f(x)$时添加“对于所有$x \in \mathbf{dom} \ f$”的说明，扩充函数可以简化符号表述。例如，基本定义不等式（3.1）可由$\tilde{f}$表述为：对于$0 \leq \theta \leq 1$，对于任意$x$与$y$，有
+$$\tilde{f}(\theta x + (1-\theta) y) \leq \theta \tilde{f}(x) + (1-\theta) \tilde{f}(y)$$
+其证明如下：当都位于$\mathbf{dom} \ f$的$x$与$y$，该不等式与式（3.1）一致。若$x$与$y$任意一者不在$\mathbf{dom} \ f$中，则不等式右侧为$\infty$，因此不等式成立。
+
+另一类这种便利符号的例子是依靠扩充算法自动定义定义域。假设$f_1$和$f_2$为$\mathbf{R}^n$上的两个凸函数，则逐点和$f=f_1 + f_2$是一个定义域为$\mathbf{dom} \ f= \mathbf{dom} f_1 \cap \mathbf{dom} \ f_2$的函数。对于任意的$x \in \mathbf{dom} \ f$有$f(x)=f_1(x) + f_2(x)$。应用扩充实值函数，可以简化上述等式为对于任意$x$，$\tilde{f}(x) = \tilde{f_1}(x) + \tilde{f_2}(x)$。在该等式中，函数$f$的定义域被自动定义为$\mathbf{dom} \ f= \mathbf{dom} \ f_1 \cap \mathbf{dom} \ f_2$，因为当$x \notin \mathbf{dom} \ f_1$或$x \notin \mathbf{dom} \ f_2$，都有$\tilde{f}(x) = \infty$。
+
+当可以模糊处理时，本书使用相同的符号定义凸函数及其扩充实值函数。这等价于假设所有凸函数是隐扩充的，即在其定义与外，其值被规定为$\infty$。且通过类似的方式，可以通过规定在其定义域外函数值取$-\infty$来得到一个凹函数的扩充实值函数。
+
+\paragraph{例1-一个凸集的指示函数}令$C \subset \mathbf{R}^n$为一个凸集，（凸）函数$I_c$定义域为$C$且对于所有$x \in C$，有$I_c(x)=0$。其扩充实值函数则为：
+$$
+\tilde{I_c}(x)=\begin{cases}
+0, & x \in C \\
+\infty, & x \notin C
+\end{cases}
+$$
+
+凸函数$\tilde{I_c}$被称为集合$C$的指示函数（\textit{indicator function}）。
+
+运用指示函数$\tilde{I_c}$可以进行许多符号上的操作。例如，最小化一个在集合$C$上的函数$f$（定义在全部$\mathbf{R}^n$上）等价于在$\mathbf{R}^n$上最小化函数$f + \tilde{I_c}$。
+\subsubsection{First-order conditions}
+假设$f$是可微的（即，在开集$\mathbf{dom} \ f$内的每一点上，梯度$\nabla f$均存在）。则当前仅当$\mathbf{dom} \ f$为凸且
+\begin{equation}
+    f(y) \geq f(x) + \nabla f(x)^T (y-x)
+\end{equation}
+对于所有$x,y \in \mathbf{dom} \ f$成立时，$f$为凸函数。该不等式如图3.2所示。
+\begin{figure}[htb]
+    \centering
+    \includegraphics[scale=0.6]{picture/Chapter3/2.First-second condition of a convex function.png}
+    \caption{First-second condition of a convex function.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+
+由$f(x) + \nabla f(x)^T (y-x)$给出的关于$y$的仿射函数是$f$在$x$处的一阶泰勒近似。不等式（3.2）表明对于一个凸函数，一阶泰勒近似实际上是该函数的一个全局下限（\textit{global understimator}）。相对地，若一个函数的一阶泰勒近似总是该函数的全局下限，则该函数为凸。
+
+不等式（3.2）表明从一个凸函数的局部信息（即某一点的值与导数）可以推导出全局信息（即该函数的全局下限）。这是凸函数最重要的特性，并解释了其他一些关于凸函数与凸优化问题的重要特性。举一个简单例子，不等式（3.2）表明若$\nabla f(x)=0$，则对于所有$y \in \mathbf{dom} \ f$，$f(y) \geq f(X)$，换言之，$x$是函数$f$的全局最小值。
+
+严格凸性也可以由一阶条件进行描述：当且仅当$\mathbf{dom} \ f$为凸，且对于$x,y \in \mathbf{dom} \ f, \ x \neq y$有
+\begin{equation}
+    f(y)>f(x)+\nabla f(x)^T (y-x)
+\end{equation}
+则$f$是严格凸的。
+
+凹函数也具有相应的描述：当且仅当$\mathbf{dom} \ f$为凸，且对于所有$x,y \in \mathbf{dom} \ f$有
+$$f(y) \leq f(x) + \nabla f(x)^T(y-x)$$
+则$f$为凹函数。
+
+\paragraph{Proof of first-order convexity condition}
+为证明式（3.2），首先考虑$n=1$的情形：证明当且仅当对于所有$x,y \in \mathbf{dom} \ f$，有
+\begin{equation}
+    f(y) \geq f(x) + f^{\prime}(x)(y-x)
+\end{equation}
+时，可微函数$f: \mathbf{R} \rightarrow \mathbf{R}$为凸。
+
+首先证明必要性：假设$f$为凸且$x,y \in \mathbf{dom} \ f$。因为$\mathbf{dom} \ f$为凸（即一个区间）与$f$的凸性，则有对于所有$0 < t \leq 1$，$x+t(y-x) \in \mathbf{dom} \ f$有：
+$$f(x+t(y-x)) \leq (1-t)f(x) + tf(y)$$
+若两边均除以$t$，可得
+$$f(y) \geq f(x) + \frac{f(x+t(y-x))-f(x)}{t}$$
+进而取极限$t \rightarrow 0$，可得式（3.4）。
+
+再次证明充分性：假设所有$x,y \in \mathbf{dom} \ f$函数满足（3.4），选择任何的$x \neq y$，$0 \leq \theta \leq 1$，并令$z=\theta x + (1-\theta)y$，由（3.4）可得：
+$$f(x) \geq f(z) + f^{\prime}(z)(x-z), \quad f(y) \geq f(z) + f^{\prime}(z)(y-z)$$
+在第一个不等式两边同乘$\theta$，另一个不等式两边同乘$1-\theta$，并将两不等式相加，可得：
+$$\theta f(X) + (1-\theta) f(y) \geq f(z)$$
+即$f$为凸函数。
+
+现在可以证明更一般的情形：$f:\mathbf{R}^n \rightarrow \mathbf{R}$。令$x,y \in \mathbf{R}^n$且$f$被限制在穿过这两点的线段内，即该函数由$g(t)=f(ty+(1-t)x)$定义，且$g^{\prime}(t)= \nabla f(ty+(1-t)x)^T(y-x)$。\textcolor{red}{（此处是为了构造函数$g:\mathbf{R} \rightarrow \mathbf{R}$）}。
+
+首先证明必要性：假设$f$为凸，则$g$也为凸。由前述讨论，可得$g(1) \geq g(0) + g^{\prime}(0)$。即：
+$$ f(y) \geq f(x) + \nabla f(x)^T (y-x)$$
+
+再证明充分性：假设对于任意$x$与$y$，不等式（3.4）成立。所以若$ty+(1-t)x \in \mathbf{dom} \ f$且$\tilde{t}y+(1-\tilde{t})x \in \mathbf{dom} \ f$，则有：
+$$f(ty+(1-t)x) \geq f(\tilde{t}y+(1-\tilde{t}x))+ \nabla f(\tilde{t}y+(1-\tilde{t})x)^T(y-x)(t-\tilde{t}))$$
+换言之，$g(t) \geq g(\tilde{t})+g^{\prime}(\tilde{t})(t-\tilde{t})$，即$g$为凸函数。
+\subsection{Second-order conditions}
+假设$f$是二阶可微的，即开区间$\mathbf{dom} \ f$上的每一点都具有海森矩阵（\textit{Hessian}）或二阶导数$\nabla^2 f$。则当且仅当$\mathbf{dom} \ f$为凸，海森矩阵为半正定，且对所有$x \in \mathbf{dom} \ f$有
+$$\nabla^2 f(x) \succeq 0$$
+时，$f$为凸。对于一个在$\mathbf{R}$上的函数，这简化为更简单的条件，即$f^{\prime \prime}(x) \geq 0$（且$\mathbf{dom} \ f$为凸，即为一个区间），也即指$f$的导数是非减的。几何上，条件$\nabla^2 f(x) \succeq$指函数的图形在点$x$需要有向上的弯曲。
+
+相似地，当且仅当$\mathbf{dom} \ f$为凸且对于所有$x \in \mathbf{dom} \ f$有$\nabla^2 f(x) \preceq 0$时，$f$为凹。严格凸性可部分由二阶条件进行表征。
+
+若对于所有$x \in \mathbf{dom} \ f$有$\nabla^2 f(x) \succ 0$，则$f$为严格凸。但反过来并不成立。例如，由$f(x)=x^4$给出的函数$f:\mathbf{R} \rightarrow \mathbf{R}$为严格凸，但其在点$x=0$具有为零的二阶导数。
+\paragraph{例1-二次函数}考虑$\mathbf{dom} \ f=\mathbf{R}^n $内的二次函数（\textit{quadratic function}）：$f:\mathbf{R}^n \rightarrow \mathbf{R}$：
+$$f(x)=(1/2)x^T Px + q^Tx +r$$
+其中，$P \in \mathbf{S}^n$，$q \in \mathbf{R}^n$且$r \in \mathbf{R}$。因为对于所有$x$有$\nabla^2 f(x)=P$，所以当且仅当$P \succeq 0$时$f$为凸，当且仅当$P \preceq 0$时$f$为凹。
+
+二次函数的严格凸性很容易表征：当且仅当$P \succ 0$时，$f$为严格凸；当且仅当$P \prec 0$时，$f$为严格凹。
+
+不能在凸性和凹性的一阶或二阶条件中去处关于$\mathbf{dom} \ f$为凸的条件。例如，函数$f(x)=1/x^2$的定义域为$\mathbf{dom} \ f=\{ x \in \mathbf{R} \ | \ x \neq 0\}$，虽然满足对于所有$x \in \mathbf{dom} \ f$有$f^{\prime \prime} = 0 $，但其并非凸函数。
+\subsubsection{Examples}
+前文已经介绍了所有的线性与仿射函数都为凸（也为凹），并描述了凸二次函数与凹二次函数。本节将给出关于凸函数与凹函数的更多例子。先从$\mathbf{R}$中以$x$为变量的函数开始：
+\begin{itemize}
+    \item 指数函数（\textit{exponential}）：对于任意$a \in \mathbf{R}$，$\mathbf{R}$上的$e^{ax}$为凸
+    \item 幂函数（\textit{Powers}）：当$a \geq 1$或$a \leq 0$时，$\mathbf{R}_{++}$上的$x^a$为凸；当$0 \leq a \leq 1$时，$x^a$为凹
+    \item 绝对值的幂函数：对于$p \geq 1$，$\mathbf{R}$上的$|x|^P$为凸
+    \item 对数函数（\textit{Logarithm}）：$\mathbf{R}_{++}$上的$\log{x}$为凹 \textcolor{red}{【数学上$\log$表示以$e$为底，相当于工程中的$\ln$】}
+    \item 负熵（\textit{negative entropy}）：不论在$\mathbf{R}_{++}$还是$\mathbf{R}_{+}$（在$x=0$处定义为0）上的$x\log{x}$为凸
+\end{itemize}
+
+这些例子的凸性或凹性可通过变换基本不等式（3.1）或通过检查二阶不等式是否为非负或非正实现。例如，对于$f(x)=x\log{x}$，有
+$$f^{\prime}(x)= \log{x}+1, \quad f^{\prime \prime}(x)=1/x$$
+因此对于所有$x>0$，都有$f^{\prime \prime}(x) > 0$，因此负熵函数为（严格）凸。
+
+现在将给出$\mathbf{R}^n$上的一些有趣的例子：
+\begin{itemize}
+    \item 范数（\textit{Norms}）：$\mathbf{R}^n$上的所有范数都为凸
+    \item 极值函数（\textit{Max function}）：$\mathbf{R}^n$上的$f(x)=\max \{x_1,\dots,x_n \}$为凸
+    \item 二次线性分式函数（\textit{Quadratic over linear function}）：函数$f(x,y)=x^2/y$，在定义域$\mathbf{dom} \ f=\mathbf{R} \times \mathbf{R}_{++}=\{(x,y) \in \mathbf{R}^2 \ | \ y >0\}$下为凸，其图像如图3.3所示。
+    
+    \begin{figure}[htb]
+        \centering
+        \includegraphics[scale=0.6]{picture/Chapter3/3.Graph of Quadratic-over-linear function.png}
+        \caption{Graph of $f(x,y)=x^2/y$.}
+        \setlength{\abovecaptionskip}{0.cm}
+    \end{figure}
+    
+    \item LSE函数（\textit{Log-sum-exp}）：$\mathbf{R}^n$上的函数$f(x)=\log{(e^{x_1}+\dots+e^{x_n})}$为凸。该函数可被认为是极值函数的微分近似（实际是解析近似），因为对于所有$x$，有：
+    $$\max \{x_1,\dots,x_n\} \leq f(x) \leq \max\{x_1,\dots,x_n\}+\log{n}$$
+    当$x$的所有元素相等时，第二个不等式成立。当$n=2$时，该函数的图形如图3.4所示。
+    
+    \begin{figure}[htb]
+        \centering
+        \includegraphics[scale=0.6]{picture/Chapter3/4.Graph of Log-sum-exp.png}
+        \caption{Graph of $f(x,y)=\log {e^x+e^y}$.}
+        \setlength{\abovecaptionskip}{0.cm}
+    \end{figure}
+    
+    \item 几何平均函数（\textit{Geometric mean}）：$\mathbf{dom} \ f=\mathbf{R}^{n}_{++}$上的集合平均函数$f(x)=(\prod^n_{i=1} x_i)^{1/n}$为凹
+    \item 对数行列式函数（\textit{Log-determinant}）$\mathbf{dom} \ f=\mathbf{S}^{n}_{++}$上的函数$f(X)=\log {\det {X}}$为凹
+\end{itemize}
+
+这些例子的凸性（或凹性）可通过多种方式证明，例如直接证明式（3.1），证明海森矩阵是半正定的，或者将函数限制在任意一条直线上，并验证得到的单变量函数的凸性。
+
+\paragraph{例1-Norm.}若$f:\mathbf{R}^n \rightarrow \mathbf{R}$为范数函数，且$0 < \theta <1$，则
+$$f(\theta x +(1-\theta)y) \leq f(\theta x) + f((1-\theta)y)=\theta f(x) + (1-\theta)f(y)$$
+该不等式由三角不等式推导得出，而等式则由范数的齐次性推导得出。
+\paragraph{例2-Max function.}函数$f(x)=\max_i x_i$满足，对于$0 \leq \theta \leq 1$，
+\begin{equation*}
+    \begin{aligned}
+        f(\theta x + (1-\theta) y) & = \max_i (\theta x_i + (1-\theta) y_i) \\
+        & \leq \theta \max_i x_i + (1-\theta) \max_i y_i \\
+        & = \theta f(x) + (1-\theta) f(y)
+    \end{aligned}
+\end{equation*}
+\paragraph{例3-Quadratic-over-linear function.}考虑二次线性分式函数$f(x,y)=x^2/y$，对于$y>0$，其海森矩阵：
+$$\nabla^2 f(x,y)=\begin{bmatrix}
+    \frac{\partial f}{\partial x^2} & \frac{\partial f}{\partial x \partial y} \\
+    \frac{\partial f}{\partial y \partial x} & \frac{\partial f}{\partial y^2} \\
+\end{bmatrix}=\frac{2}{y^3}\begin{bmatrix}
+y^2 & -xy \\
+-xy & x^2\\
+\end{bmatrix}=\frac{2}{y^3}\begin{bmatrix}
+    y \\
+    -x \\
+\end{bmatrix}
+\begin{bmatrix}
+    y \\
+    -x \\
+\end{bmatrix}^T \succeq 0$$
+故该二次线性分式函数为凸。
+\paragraph{例4-Log-sum-exp}LSE函数的海森矩阵为：
+$$\nabla^2 f(x) = \frac{1}{(\mathbf{1}^T z)^2}((\mathbf{1}^T z)\mathbf{diag}(z)-zz^T)$$
+其中$z=(e^{x_1}, \dots, e^{x_n})$。为证明$\nabla^2 f(x) \succeq 0$，则须证明对于所有$v$，有$v^T \nabla^2 f(x)v \geq 0$，即：
+$$v^T \nabla^2 f(x) v = \frac{1}{(\mathbf{1}^T z)^2}\left(\left(\sum^n_{i=1}z_i \right) \left( \sum^n_{i=1}v^2_iz_i \right)-\left( \sum^n_{i=1}v_iz_i \right)^2 \right)\geq 0$$
+该不等式可由柯西-施瓦茨不等式（\textit{Cauchy-Schwarz inequality}）$(a^T a)(b^T b) \geq (a^T b)^2$导出，其中$a_i=v_i \sqrt{z_i}$，$b_i=\sqrt{z_i}$。
+\paragraph{例5-Geometric mean}相似地，可以证明几何平均函数$f(x)=(\prod^n_{i=1} x_i)^{1/n}$在定义域$\mathbf{dom} \ f=\mathbf{R}^n_{++}$为凹。其海森矩阵由：
+$$\frac{\partial^2 f(x)}{\partial x^2_k}=-(n-1)\frac{(\prod^n_{i=1} x_i)^{1/n}}{n^2 x^2_k}, \quad \quad \frac{\partial^2 f(x)}{\partial x_k \partial x_l}=\frac{(\prod^n_{i=1} x_i)^{1/n}}{n^2x_k x_l} \quad for \ k \neq l$$
+给出：
+$$\nabla^2 f(x)=-\frac{\prod^n_{i=1}x^{1/n}_i}{n^2}(n \ \mathbf{diag}(1/x^2_1, \dots, 1/x^2_n)-qq^T)$$
+其中，$q_i=1/x_i$。进而，只需证明$\nabla^2 f(x) \preceq 0$，即对于所有$v$有：
+$$v^T \nabla^2 f(x) v=-\frac{\prod^n_{i=1}x^{1/n}_i}{n^2}\left(
+n\sum^n_{i=1} v^2_i/x^2_i-\left(
+\sum^n_{i=1}v_i/x_i
+\right)^2
+\right) \leq 0$$
+该不等式可由柯西-施瓦茨不等式$(a^Ta)(b^Tb) \geq (a^Tb)^2$导出，其中$a=\mathbf{1}$，$b_i=v_i/x_i$。
+\paragraph{例6-Log-determinant}对于函数$f(X)=\log \det X$，可由$X=Z+tV$（其中，$Z, V \in \mathbf{S}^n$）给出的任意直线证明其凹性。定义$g(t)=f(Z+tV)$，并将其定义域限制在${t \ | \ Z + tV \succ 0}$的范围内。可假设$t=0$，即$Z \succ 0$而不失一般性。则有：
+\begin{equation*}
+    \begin{aligned}
+g(t)= & \log \det (Z+tV) \\
+= & \log \det (Z^{1/2}(I+tZ^{-1/2}VZ^{-1/2})Z^{1/2}) \\
+= & \sum^n_{i=1} \log (1+t \lambda_i)+\log \det Z \\
+    \end{aligned}
+\end{equation*}
+其中$\lambda_1, \dots, \lambda_n$为$Z^{-1/2}VZ^{-1/2}$的特征值。因此有：
+$$g^{\prime}(t)=\sum^n_{i=1} \frac{\lambda_i}{1+t \lambda_i}, \quad 
+g^{\prime \prime}=-\sum^n_{i=1} \frac{\lambda^2_i}{(1+t\lambda_i)^2}$$
+显然$g^{\prime \prime}(t) \leq 0$，因此$f$为凹。
+\subsubsection{Sublevel sets}
+函数$f:\mathbf{R}^n \rightarrow \mathbf{R}$的$\alpha$-下水平集（\textit{$\alpha$-sublevel set}）定义为：
+$$C_{\alpha}=\{ x \in \mathbf{dom} \ f \ | \ f(x) \leq \alpha\}$$
+对于任意的$\alpha$，凸函数的下水平集为凸集。这可由凸性的定义证明：若$x,y \in C_\alpha$，则$f(x) \leq \alpha$且$f(y) \leq \alpha$，进而对于$0 \leq \theta \leq 1$有$f(\theta x+(1-\theta)y) \leq \alpha$，因此$\theta x + (1-\theta)y \in C_\alpha$。
+
+但上述命题的逆命题不为真：即使一个函数的所有下水平集都为凸，该函数也不一定为凸函数。如图3.5所示，$f(x)=-e^x$在$\mathbf{R}$上非凸（实际上，该函数为严格凹函数），但其所有的下水平集均为凸。
+\begin{figure}[htb]
+\centering
+    \includegraphics[scale=0.5]{picture/Chapter3/5.alpha-sublevel set.png}
+    \caption{$\alpha$-sublevel set of $f(x)=-e^x$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+若函数$f$为凹，则其$\alpha$-下水平集$\{x \in \mathbf{dom} f \ | \ f(x) \geq \alpha\}$为凸集。利用上述特性，可通过解释某集合为某一凸函数的下水平集或某一凹函数的上水平集（\textit{superlevel set}），则可说明该集合为凸集。
+\paragraph{例1}$x \in \mathbf{R}^n_+$的几何平均数与算术平均数分别为：
+$$G(x)=\left( \prod^n_{i=1} x_i \right)^{1/n}, \quad A(x)=\frac{1}{n} \sum^n_{i=1}x_i$$
+（其中在G的定义中令$0^{1/n}=0$）。则由算术-几何平均数不等式可得$G(x) \leq A(x)$。
+
+进而假设$0 \leq \alpha \leq 1$，并考察集合
+$$\{x \in \mathbf{R}^n_+ \ | \ G(x) \geq \alpha A(x)\}$$
+的凸性。可找到函数$G(x)-\alpha A(x)$，现证明其为凹函数：
+即证明函数$f(x)=\alpha A(x) -G(x)$为凸函数。即需证明$f(\theta x +(1-\theta)y) \leq \theta f(x) + (1- \theta)f(y)$。即：
+$$\alpha A(\theta x +(1-\theta)y) - G(\theta x +(1-\theta)y) \leq \theta (\alpha A(x)-G(x)) + (1-\theta)(\alpha A(y) - G(y))$$
+根据算术平均数定义，可消去与$A(x)$有关项，即需证明：
+$$-G(\theta x + (1-\theta)y) \leq -\theta G(x) - (1-\theta) G(y)$$
+由于几何平均数函数$G(x)$为凹函数，则上式显然成立。
+
+进而有集合$\{x \in \mathbf{R}^n_+ \ | \ G(x) \geq \alpha A(x)\}$为凹函数$G(x)-\alpha A(x)$的$0$-上水平集，则该集合为凸集。事实上，该集合是正齐次的，因此它是一个凸锥。
+\subsubsection{Epigraph}
+定义函数$f:\mathbf{R}^n \rightarrow \mathbf{R}$的图形为：
+$$\{ (x,f(x)) \ | \ x \in \mathbf{dom} \ f \}$$
+其为$\mathbf{R}^{n+1}$的一个子集。定义函数$f:\mathbf{R}^n \rightarrow \mathbf{R}$的上镜集（\textit{epigraph}，也意为碑；“Epi”指“above”，故“epigraph”指“above the graph”）为：
+$$\mathbf{epi} \ f = \{(x,t) \ | \ x \in \mathbf{dom} \ f, \ f(x) \leq t \}$$
+其也为$\mathbf{R}^{n+1}$的一个子集。该定义的图像说明见图3.6。
+\begin{figure}[htb]
+\centering
+    \includegraphics[scale=0.6]{picture/Chapter3/6.epigraph of f.png}
+    \caption{epigraph of $f$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+上镜集连接了凸集和凸函数之间的关系：当且仅当一个一个函数的上镜集为凸集时，其才为凸函数。当且仅当一个函数的下镜集：
+$$\mathbf{hypo} \ f \ = \{ (x,t)\ | \ t \leq f(x)\}$$
+为凸集时，该函数才为凹函数。
+\paragraph{例1-矩阵分式函数}函数$f:\mathbf{R}^n \times \mathbf{S}^n \rightarrow \mathbf{R}$定义为：
+$$f(x,Y)=x^T Y^{-1} x$$
+该函数在定义域$\mathbf{dom} \ f = \mathbf{R}^n \times \mathbf{S}^n_{++}$上为凸。（这是$\mathbf{dom} \ f = \mathbf{R} \times \mathbf{R}_{++}$上二次线性函数$f(x,y)=x^2/y$的推广）。
+对分块矩阵的半正定性应用舒尔补条件（\textit{Schur complement condition}），可以方便地通过上镜图建立函数$f$的凸性：
+\begin{equation*}
+    \begin{aligned}
+\mathbf{epi} \ f = & \{ (x,Y,t) \ | \ Y \succ 0, \ x^T Y^{-1} x \leq 0\} \\
+= & \left\{ (x,Y,t) \ \bigg| \  
+\begin{bmatrix}
+    Y & x \\
+    x^T & t \\
+\end{bmatrix} \succeq 0, \ Y \succ 0
+ \right\}
+\end{aligned}
+\end{equation*}
+最后一项条件为$(x,Y,t)$内的线性矩阵不等式（\textit{LMI}），因此$\mathbf{epi} \ f$为凸。
+
+对于$n=1$的特殊条件，矩阵分式函数退化到二次线性分式函数$x^2/y$，且其相应的LMI为：
+$$\begin{bmatrix}
+    y & x \\
+    x & t \\
+\end{bmatrix}\succeq 0, \ y > 0$$
+其图像如图3.3所示。
+
+凸函数的许多结果可使用上镜图并应用结果于凸集进行几何证明或解释。例如，考虑凸性的一阶条件：
+$$f(y) \geq f(x)+\nabla f(x)^T (y-x)$$
+其中$f$为凸且$x,y \in \mathbf{dom} \ f$。可通过$\mathbf{epi} \ f$来对这条基本不等式进行几何解释。若$(y,t) \in \mathbf{epi} \ f $，则
+$$t \geq f(y) \geq f(x) + \nabla f(x)^T (y-x)$$
+上式意味着：
+$$(y,t) \in \mathbf{epi} \ f \Longrightarrow
+\begin{bmatrix}
+    \nabla f(x) \\
+    -1 \\
+\end{bmatrix}^T
+\left( \begin{bmatrix}
+    y \\
+    t \\
+\end{bmatrix}-
+\begin{bmatrix}
+    x \\
+    f(x) \\
+\end{bmatrix}
+\right) \leq 0
+$$
+如图3.7所示，这表明由$(\nabla f(x),-1)$给定的超平面在边界点$(x,f(x))$支撑了$\mathbf{epi} \ f$。
+\begin{figure}[htb]
+\centering
+    \includegraphics[scale=0.6]{picture/Chapter3/7.Geometrically interpreation of convexity using epi f.png}
+    \caption{Geometrically interpreation of convexity using $\mathbf{epi} \ f$.}
+    \setlength{\abovecaptionskip}{0.cm}
+\end{figure}
+\subsubsection{Jensen's inequality and extensions}
+基本不等式（3.1）
+$$f(\theta x +(1-\theta)y) \leq \theta f(x)+(1-\theta)f(y)$$
+有时被称为琴生不等式（\textit{Jensen's inequality}）。其可以很容易地被扩展至超过两个点的凸组合：若$f$为凸，$x_1,\dots,x_k \in \mathbf{dom} \ f$，$\theta_1, \dots, \theta_k \geq 0$且$\theta_1+\dots+\theta_k = 1$，则：
+$$f(\theta_1 x_1 + \dots + \theta_k x_k) \leq \theta_1 f(x_1) + \dots + \theta_k f(x_k)$$
+在凸集的情况下，该不等式扩展至无限和、积分和期望值。例如，假设积分存在，若在$S \subseteq \mathbf{dom} \ f$上$p(x) \geq 0$，$\int_S p(x) \ dx =1$，则：
+$$f \left(\int_S p(x)x \ dx \right) \leq \int_S f(x)p(x) \ dx$$
+
+在最普遍的情形下，可使用$\mathbf{dom} \ f$中支持的任何概率测度。假设期望值存在，若$x$为一随机变量且$x \in \mathbf{dom} \ f$的概率为1，且$f$为凸，则有：
+\begin{equation}
+f(\mathbf{E} x) \leq \mathbf{E} f(x)    
+\end{equation}
+
+通过令随机变量$x$为$\{x_1,x_2\}$，且$\mathbf{prob}(x=x_1) = \theta, \ \mathbf{prob}(x=x_2)=1-\theta$，则可以该普遍形式涵盖基本不等式（3.1）。因此不等式（3.5）刻画了凸性：若$f$不为凸，则存在一个随机变量$x$，且$x \in \mathbf{dom} \ f$概率为1，使得$f(\mathbf{E}x)>\mathbf{E}f(x)$。
+式（3.5）可进行如下解释：假设$x \in \mathbf{dom} \ f \subseteq \mathbf{R}^n$，且$z$为$\mathbf{R}^n$内任意均值为零的随机向量。则有：
+$$\mathbf{E} \ f(x+z) \geq f(x)$$
+因此，平均而言，随机性与抖动（\textit{dithering}，即在参数上加一个以零为均值的随机向量）无法减少一个凸函数的值。\textcolor{red}{【随机性、抖动对凸函数的平均效果是“只增不减”，永远没法让凸函数的平均取值变低】}
+
+尽管琴生给出的不等式为：
+$$f(\frac{x+y}{2}) \leq \frac{f(x)+f(y)}{2}$$  
+上述所有这些不等式都被称为琴生不等式。
+
+\subsubsection{Inequalities}
+许多著名的不等式可由琴生不等式应用于一些合适的凸函数得到。（实际上，凸性与琴生不等式是不等式理论的核心基础）举一个简单的例子，考虑算术-几何平均不等式，对于$a,b \geq 0$：
+\begin{equation}
+\sqrt{ab} \leq (a+b)/2
+\end{equation}
+
+函数$- \log x$为凸，根据$\theta = 1/2$下的琴生不等式，则有：
+$$- \log \left(\frac{a+b}{2} \right) \leq \frac{- \log a - \log b}{2}$$
+对上式两边都取指数函数则可得式（3.6）。
+
+另一个简单的例子是赫尔德不等式（\textit{Hölder inequality}）：对于$p > 1, \ 1/p + 1/q =1$，与$x,y \in \mathbf{R}^n$，有：
+$$\sum_{i=1}^{n} x_i y_i \leq \left(
+\sum_{i=1}^{n} |x_i|^p
+\right)^{1/p} \left(
+\sum_{i=1}^{n} |y_i|^q
+\right)^{1/q}$$
+通过$- \log x$的凸性，与一般$\theta$下的琴生不等式，可得更一般的算术-几何平均不等式，对于$a,b \geq 0$与$0 \leq \theta \leq 1$，有：
+$$a^{\theta}b^{1-\theta} \leq \theta a + (1-\theta) b$$
+对上式应用：
+$$a=\frac{|x_i|^p}{\sum_{j=1}^n |x_j|^p}, \quad b=\frac{|y_i|^q}{\sum^n_{j=1}|y_j|^q}, 
+\quad \theta=1/p$$
+则有：
+$$\left(\frac{|x_i|^p}{\sum_{j=1}^n |x_j|^p}\right)^{1/p} \left(\frac{|y_i|^q}{\sum^n_{j=1}|y_j|^q} \right)^{1/q} \leq \frac{|x_i|^p}{p \sum_{j=1}^n |x_j|^p}+
+\frac{|y_i|^q}{q \sum^n_{j=1}|y_j|^q}$$
+
+两边同在$i$上求和，则有：
+$$\left(\frac{\sum_{i=}^{n} |x_i|}{(\sum_{j=1}^n |x_j|^p)^{1/p}}\right) \left(\frac{\sum_{i=1}^{n} |y_i|}{(\sum^n_{j=1}|y_j|^q)^{1/q}} \right) \leq \frac{1}{p}+
+\frac{1}{q} =1$$
+得证。
+%-------------------------------------------------------------- 
+\newpage
+\renewcommand\refname{参考文献}
+\bibliographystyle{gbt7714-numerical}
+\addcontentsline{toc}{section}{参考文献} %向目录中添加条目，以章的名义
+% 如使用「著者-出版年制」方式的话，注释掉上一行，并将下一行取消注释
+% \bibliographystyle{gbt7714-author-year}
+\bibliography{Reference.bib}%参考文件存储位置
+\end{document}
+
+
